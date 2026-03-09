@@ -1,10 +1,16 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.jsx'
+import React from "react";
+import ReactDOM from "react-dom/client";
+import Editor from "./components/Editor";
+import ReadmePopup from "./components/ReadmePopup";
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const params = new URLSearchParams(window.location.search);
+
+let Component;
+
+if (params.has("edit")) {
+  Component = Editor;
+} else {
+  Component = ReadmePopup;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<Component />);
