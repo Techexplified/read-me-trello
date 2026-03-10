@@ -9,22 +9,20 @@ function App() {
         return [
           {
             text: "Read Me",
-
             callback: function (t) {
               return t.popup({
                 title: "Board Read Me",
-                url: window.location.href + "?view",
+                url: "https://your-vercel-app.vercel.app/readme.html?view",
                 height: 400,
               });
             },
           },
         ];
       },
-
       "show-settings": function (t) {
         return t.popup({
           title: "Edit Read Me",
-          url: window.location.href + "?edit",
+          url: "https://your-vercel-app.vercel.app/readme.html?edit",
           height: 500,
         });
       },
