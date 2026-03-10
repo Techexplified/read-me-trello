@@ -1,6 +1,25 @@
 import { useEffect } from "react";
 
 function App() {
+  async function autoShowReadme() {
+    const t = window.TrelloPowerUp.iframe();
+
+    try {
+      const content = await t.get("board", "shared", "readme");
+
+      if (content) {
+        await t.modal({
+          title: "Board Read Me",
+          url: "./index.html?view",
+          height: 500,
+        });
+      }
+    } catch (err) {
+      // ignore errors if iframe context not ready
+      console.log("Auto popup skipped:", err);
+    }
+  }
+
   useEffect(() => {
     const TrelloPowerUp = window.TrelloPowerUp;
 
@@ -32,25 +51,6 @@ function App() {
     // AUTO OPEN MODAL WHEN BOARD LOADS
     autoShowReadme();
   }, []);
-
-  async function autoShowReadme() {
-    const t = window.TrelloPowerUp.iframe();
-
-    try {
-      const content = await t.get("board", "shared", "readme");
-
-      if (content) {
-        await t.modal({
-          title: "Board Read Me",
-          url: "./index.html?view",
-          height: 500,
-        });
-      }
-    } catch (err) {
-      // ignore errors if iframe context not ready
-      console.log("Auto popup skipped:", err);
-    }
-  }
 
   return <div>Initializing Power-Up...</div>;
 }
