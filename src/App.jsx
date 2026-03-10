@@ -1,6 +1,18 @@
 import { useEffect } from "react";
 
 function App() {
+  async function autoShowReadme(t) {
+    const content = await t.get("board", "shared", "readme");
+
+    if (content) {
+      return t.modal({
+        title: "Board Read Me",
+        url: "./index.html?view",
+        height: 500,
+      });
+    }
+  }
+
   useEffect(() => {
     const TrelloPowerUp = window.TrelloPowerUp;
 
@@ -27,6 +39,13 @@ function App() {
           url: "./index.html?edit",
           height: 600,
         });
+      },
+
+      // THIS RUNS WHEN THE BOARD LOADS
+      "board-header-buttons": function (t) {
+        autoShowReadme(t);
+
+        return [];
       },
     });
   }, []);
