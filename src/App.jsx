@@ -9,27 +9,29 @@ function App() {
         return [
           {
             text: "Read Me",
+
             callback: function (t) {
               return t.popup({
                 title: "Board Read Me",
-                url: "https://your-vercel-app.vercel.app/readme.html?view",
+                url: "./index.html?view",
                 height: 400,
               });
             },
           },
         ];
       },
+
       "show-settings": function (t) {
         return t.popup({
           title: "Edit Read Me",
-          url: "https://your-vercel-app.vercel.app/readme.html?edit",
+          url: "./index.html?edit",
           height: 500,
         });
       },
     });
   }, []);
 
-  return <div>Loading Read Me....</div>;
+  return <div>Initializing Power-Up...</div>;
 }
 
 export default App;
