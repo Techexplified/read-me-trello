@@ -37,5 +37,4 @@ export default function SettingsMenu() {
 const itemStyle = {
   padding: "10px",
   cursor: "pointer",
-  borderRadius: "4px",
 };
