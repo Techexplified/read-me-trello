@@ -19,7 +19,7 @@ export default function Editor() {
   const handleSave = async () => {
     await t.set("board", "shared", "readme", content);
 
-    alert("Read Me saved!");
+    t.closeModal();
   };
 
   return (

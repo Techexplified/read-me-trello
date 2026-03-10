@@ -18,16 +18,18 @@ export default function ReadmePopup() {
 
   return (
     <div style={{ padding: 20 }}>
-      <h3>Board Read Me</h3>
+      <h2>Board Read Me</h2>
 
       <div
         style={{
           whiteSpace: "pre-wrap",
           background: "#1f1f1f",
-          padding: "10px",
+          padding: "12px",
+          borderRadius: "6px",
+          marginTop: "10px",
         }}
       >
-        {content}
+        {content || "No Read Me configured yet."}
       </div>
     </div>
   );
