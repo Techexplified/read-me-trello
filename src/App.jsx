@@ -31,7 +31,7 @@ function App() {
     });
   }, []);
 
-  return <div>Loading Read Me...</div>;
+  return <div>Loading Read Me....</div>;
 }
 
 export default App;
