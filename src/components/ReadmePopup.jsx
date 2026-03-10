@@ -9,6 +9,12 @@ export default function ReadmePopup() {
     async function load() {
       const data = await t.get("board", "shared", "readme");
 
+      const seen = await t.get("member", "private", "seenReadme");
+
+      if (!seen) {
+        await t.set("member", "private", "seenReadme", true);
+      }
+
       if (data) {
         setContent(data);
       }
