@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
 
 export default function ReadmePopup() {
   const [content, setContent] = useState("");
@@ -22,14 +23,13 @@ export default function ReadmePopup() {
 
       <div
         style={{
-          whiteSpace: "pre-wrap",
           background: "#1f1f1f",
           padding: "12px",
           borderRadius: "6px",
           marginTop: "10px",
         }}
       >
-        {content || "No Read Me configured yet."}
+        <ReactMarkdown>{content}</ReactMarkdown>
       </div>
     </div>
   );
