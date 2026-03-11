@@ -2,47 +2,44 @@ import { useEffect } from "react";
 
 function App() {
   useEffect(() => {
-    const TrelloPowerUp = window.TrelloPowerUp;
-
-    TrelloPowerUp.initialize({
+    window.TrelloPowerUp.initialize({
       "board-buttons": function (t) {
-        return [
-          {
-            text: "Read Me",
+        // --- AUTO-SHOW LOGIC ---
+        const sessionKey = `readme-autoshow-${t.getContext().board}`;
 
-            callback: function (t) {
-              return t.modal({
-                title: "Board Read Me",
+        if (!sessionStorage.getItem(sessionKey)) {
+          t.get("board", "shared", "settings").then((settings) => {
+            // Default to showing if no settings exist, or check if 'Always' is set
+            if (!settings || settings.autoShow !== false) {
+              t.modal({
+                title: "Read Me",
                 url: "./index.html?view",
                 height: 500,
               });
-            },
-          },
-        ];
-      },
-
-      "show-settings": function (t) {
-        return t.modal({
-          title: "Read Me Configuration",
-          url: "./index.html?edit",
-          height: 600,
-        });
-      },
-
-      // THIS RUNS WHEN BOARD LOADS
-      "board-header-buttons": async function (t) {
-        const content = await t.get("board", "shared", "readme");
-
-        if (content) {
-          t.modal({
-            title: "Board Read Me",
-            url: "./index.html?view",
-            height: 500,
+              sessionStorage.setItem(sessionKey, "true");
+            }
           });
         }
 
-        return [];
+        // --- HEADER BUTTON LOGIC ---
+        return [
+          {
+            text: "Read Me",
+            callback: (t) =>
+              t.modal({
+                title: "Read Me",
+                url: "./index.html?view", // Opens VIEW directly, not MENU
+                height: 500,
+              }),
+          },
+        ];
       },
+      "show-settings": (t) =>
+        t.modal({
+          title: "Read Me Configuration",
+          url: "./index.html?edit",
+          height: 600,
+        }),
     });
   }, []);
 
