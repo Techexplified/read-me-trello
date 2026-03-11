@@ -12,42 +12,69 @@ export default function ReadmePopup() {
   }, []);
 
   const goToEditor = () => {
-    // Navigate directly to the edit view within the same modal
+    // Navigate within the same modal to the editor
     window.location.search = "?edit";
   };
 
-  const handleCheckboxChange = async (e) => {
-    // If checked, we set autoShow to false so it stops popping up
-    await t.set("board", "shared", "settings", { autoShow: !e.target.checked });
+  const handleDontShowAgain = async (e) => {
+    // Updates shared settings so autoShow becomes false
+    const isChecked = e.target.checked;
+    await t.set("board", "shared", "settings", { autoShow: !isChecked });
   };
 
   return (
-    <div style={{ padding: "20px", color: "#b6c2cf", position: "relative" }}>
-      {/* Edit Pencil Icon (Top Left) */}
+    <div
+      style={{
+        padding: "30px",
+        color: "#b6c2cf",
+        background: "#1d2125",
+        minHeight: "100vh",
+      }}
+    >
+      {/* Pencil Icon for Editing */}
       <div
         onClick={goToEditor}
         style={{
           cursor: "pointer",
           position: "absolute",
-          top: 10,
-          left: 10,
+          top: 15,
+          left: 15,
           fontSize: "18px",
+          opacity: 0.6,
         }}
+        title="Edit Read Me"
       >
         ✏️
       </div>
 
-      <div style={{ marginTop: "20px", minHeight: "300px" }}>
+      <div style={{ marginTop: "10px" }}>
         <ReactMarkdown>{content}</ReactMarkdown>
       </div>
 
-      {/* Footer Checkbox */}
+      {/* "Do not show me this again" Footer */}
       <div
-        style={{ position: "fixed", bottom: 20, right: 20, fontSize: "12px" }}
+        style={{
+          position: "fixed",
+          bottom: 20,
+          right: 20,
+          fontSize: "13px",
+          color: "#8c9bab",
+        }}
       >
-        <label>
-          <input type="checkbox" onChange={handleCheckboxChange} /> Do not show
-          me this again.
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            cursor: "pointer",
+          }}
+        >
+          <input
+            type="checkbox"
+            onChange={handleDontShowAgain}
+            style={{ cursor: "pointer" }}
+          />
+          Do not show me this again.
         </label>
       </div>
     </div>
