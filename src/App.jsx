@@ -23,10 +23,6 @@ function App() {
           url: "./index.html?edit",
           height: 600,
         }),
-      // Adding a dummy card-button implementation to stop the console error
-      "card-buttons": function (t, options) {
-        return [];
-      },
     });
 
     // 2. The Auto-Show Logic
