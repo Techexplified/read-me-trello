@@ -4,14 +4,32 @@ function App() {
   useEffect(() => {
     window.TrelloPowerUp.initialize({
       "board-buttons": function (t) {
+        // --- AUTO-SHOW LOGIC ---
+        const sessionKey = `readme-autoshow-${t.getContext().board}`;
+
+        if (!sessionStorage.getItem(sessionKey)) {
+          t.get("board", "shared", "settings").then((settings) => {
+            // Default to showing if no settings exist, or check if 'Always' is set
+            if (!settings || settings.autoShow !== false) {
+              t.modal({
+                title: "Read Me",
+                url: "./index.html?view",
+                height: 500,
+              });
+              sessionStorage.setItem(sessionKey, "true");
+            }
+          });
+        }
+
+        // --- HEADER BUTTON LOGIC ---
         return [
           {
             text: "Read Me",
             callback: (t) =>
-              t.popup({
+              t.modal({
                 title: "Read Me",
-                url: "./index.html?menu",
-                height: 200,
+                url: "./index.html?view", // Opens VIEW directly, not MENU
+                height: 500,
               }),
           },
         ];
@@ -22,31 +40,6 @@ function App() {
           url: "./index.html?edit",
           height: 600,
         }),
-      // We use this capability to trigger the "On Load" logic
-      "board-header-buttons": function (t) {
-        // We use t.get directly here because Trello provides 't' to this function
-        return t
-          .get("board", "shared", "readme")
-          .then(async (content) => {
-            const seen = await t.get("member", "private", "seenReadme");
-
-            // Check session storage to prevent a loop
-            // (The connector runs every time a button is rendered)
-            const sessionKey = `readme-shown-${t.getContext().board}`;
-            if (content && !seen && !sessionStorage.getItem(sessionKey)) {
-              sessionStorage.setItem(sessionKey, "true");
-
-              // We launch the modal from here
-              t.modal({
-                title: "Board Read Me",
-                url: "./index.html?view",
-                height: 500,
-              });
-            }
-            return []; // Return empty array so no extra button appears in header
-          })
-          .catch(() => []);
-      },
     });
   }, []);
 

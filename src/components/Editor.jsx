@@ -2,86 +2,53 @@ import { useState, useEffect } from "react";
 
 export default function Editor() {
   const [content, setContent] = useState("");
-  const [preview, setPreview] = useState(false);
+  const [autoShow, setAutoShow] = useState(true);
   const t = window.TrelloPowerUp.iframe();
 
   useEffect(() => {
-    async function loadReadme() {
+    async function loadData() {
       const saved = await t.get("board", "shared", "readme");
-
-      if (saved) {
-        setContent(saved);
-      }
+      const settings = await t.get("board", "shared", "settings");
+      if (saved) setContent(saved);
+      if (settings) setAutoShow(settings.autoShow);
     }
-
-    loadReadme();
+    loadData();
   }, []);
 
   const handleSave = async () => {
     await t.set("board", "shared", "readme", content);
-
-    t.closeModal();
+    await t.set("board", "shared", "settings", { autoShow });
+    // Go back to the View screen after saving
+    window.location.search = "?view";
   };
 
   return (
     <div style={{ padding: 20 }}>
-      <div style={{ marginBottom: 10 }}>
-        <button onClick={() => setPreview(false)}>Edit</button>
-        <button onClick={() => setPreview(true)}>Preview</button>
+      <textarea
+        value={content}
+        onChange={(e) => setContent(e.target.value)}
+        style={{
+          width: "100%",
+          height: "300px",
+          background: "#1d2125",
+          color: "white",
+        }}
+      />
+
+      <div style={{ marginTop: 20 }}>
+        <label>
+          <input
+            type="checkbox"
+            checked={autoShow}
+            onChange={(e) => setAutoShow(e.target.checked)}
+          />{" "}
+          Pop-up Read Me when board loads
+        </label>
       </div>
 
-      {!preview && (
-        <textarea
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          rows={12}
-          style={{
-            width: "100%",
-            background: "#1f1f1f",
-            color: "white",
-            border: "1px solid #444",
-            padding: "10px",
-          }}
-        />
-      )}
-
-      {preview && (
-        <div
-          style={{
-            background: "#1f1f1f",
-            padding: "10px",
-            marginTop: "10px",
-          }}
-        >
-          {content}
-        </div>
-      )}
-
-      <br />
-
-      <button onClick={handleSave}>Save</button>
+      <button onClick={handleSave} style={{ marginTop: 20 }}>
+        Save
+      </button>
     </div>
   );
-
-  // return (
-  //   <div style={{ padding: 20 }}>
-  //     <textarea
-  //       value={content}
-  //       onChange={(e) => setContent(e.target.value)}
-  //       rows={12}
-  //       style={{
-  //         width: "100%",
-  //         background: "#1f1f1f",
-  //         color: "white",
-  //         border: "1px solid #444",
-  //         padding: "10px",
-  //       }}
-  //     />
-
-  //     <br />
-  //     <br />
-
-  //     <button onClick={handleSave}>Save</button>
-  //   </div>
-  // );
 }

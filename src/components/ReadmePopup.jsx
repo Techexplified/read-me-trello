@@ -6,54 +6,50 @@ export default function ReadmePopup() {
   const t = window.TrelloPowerUp.iframe();
 
   useEffect(() => {
-    async function load() {
-      const data = await t.get("board", "shared", "readme");
-      if (data) setContent(data);
-    }
-    load();
+    t.get("board", "shared", "readme").then((data) =>
+      setContent(data || "Welcome"),
+    );
   }, []);
 
-  const handleDismiss = async () => {
-    // Set a flag so it never auto-pops for this member again
-    await t.set("member", "private", "seenReadme", true);
-    t.closeModal();
+  const goToEditor = () => {
+    // Navigate directly to the edit view within the same modal
+    window.location.search = "?edit";
+  };
+
+  const handleCheckboxChange = async (e) => {
+    // If checked, we set autoShow to false so it stops popping up
+    await t.set("board", "shared", "settings", { autoShow: !e.target.checked });
   };
 
   return (
-    <div
-      style={{
-        padding: 20,
-        color: "#b6c2cf",
-        background: "#1d2125",
-        minHeight: "100vh",
-      }}
-    >
-      <h2>Board Read Me</h2>
+    <div style={{ padding: "20px", color: "#b6c2cf", position: "relative" }}>
+      {/* Edit Pencil Icon (Top Left) */}
       <div
+        onClick={goToEditor}
         style={{
-          background: "#22272b",
-          padding: "15px",
-          borderRadius: "8px",
-          border: "1px solid #38414a",
+          cursor: "pointer",
+          position: "absolute",
+          top: 10,
+          left: 10,
+          fontSize: "18px",
         }}
       >
+        ✏️
+      </div>
+
+      <div style={{ marginTop: "20px", minHeight: "300px" }}>
         <ReactMarkdown>{content}</ReactMarkdown>
       </div>
 
-      <button
-        onClick={handleDismiss}
-        style={{
-          marginTop: 20,
-          background: "#0079BF",
-          color: "white",
-          border: "none",
-          padding: "8px 16px",
-          borderRadius: "3px",
-          cursor: "pointer",
-        }}
+      {/* Footer Checkbox */}
+      <div
+        style={{ position: "fixed", bottom: 20, right: 20, fontSize: "12px" }}
       >
-        I've read this
-      </button>
+        <label>
+          <input type="checkbox" onChange={handleCheckboxChange} /> Do not show
+          me this again.
+        </label>
+      </div>
     </div>
   );
 }
