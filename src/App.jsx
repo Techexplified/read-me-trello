@@ -2,8 +2,7 @@ import { useEffect } from "react";
 
 function App() {
   useEffect(() => {
-    // 1. Initialize first - this tells Trello what your Power-Up can do
-    const tInstance = window.TrelloPowerUp.initialize({
+    const t = window.TrelloPowerUp.initialize({
       "board-buttons": function (t) {
         return [
           {
@@ -25,45 +24,42 @@ function App() {
         }),
     });
 
-    // 2. The Auto-Show Logic
-    // We wait for the 'tInstance' to be ready.
-    // Trello requires a 'render' or a small delay to ensure the handshake is complete.
-    async function checkAutoShow() {
-      try {
-        // We use the instance from initialize
-        const t = window.TrelloPowerUp.iframe();
+    // --- ENHANCED AUTO-SHOW LOGIC ---
+    async function checkAndShowReadme() {
+      // 1. Check if we already showed it during this browser session
+      const hasSeenThisSession = sessionStorage.getItem("readme-shown-session");
+      if (hasSeenThisSession) return;
 
-        // Check session storage so it doesn't pop up every single time you click a button
-        const sessionKey = `readme-shown-${t.getContext().board}`;
-        if (sessionStorage.getItem(sessionKey)) return;
+      // 2. Get the content and the "permanently seen" status
+      const [content, isSeenMember] = await Promise.all([
+        t.get("board", "shared", "readme"),
+        t.get("member", "private", "seenReadme"),
+      ]);
 
-        const [content, seen] = await Promise.all([
-          t.get("board", "shared", "readme"),
-          t.get("member", "private", "seenReadme"),
-        ]);
-
-        if (content && !seen) {
+      // 3. Logic: Show if content exists AND user hasn't seen it (or you can remove !isSeenMember to show always)
+      if (content && !isSeenMember) {
+        try {
           await t.modal({
             title: "Board Read Me",
             url: "./index.html?view",
             height: 500,
           });
-          sessionStorage.setItem(sessionKey, "true");
+          // Mark as shown so it doesn't pop again until they refresh or you want it to
+          sessionStorage.setItem("readme-shown-session", "true");
+        } catch (e) {
+          console.warn(
+            "Trello blocked the automatic modal. This usually happens if the user hasn't interacted with the board yet.",
+          );
         }
-      } catch (err) {
-        // If it fails because of initialization, we try again in 500ms
-        console.log("Retrying initialization...");
-        setTimeout(checkAutoShow, 500);
       }
     }
 
-    checkAutoShow();
+    // Run the check after a tiny delay to ensure Trello UI is ready
+    setTimeout(checkAndShowReadme, 500);
   }, []);
 
   return (
-    <div style={{ padding: 20, color: "#9ca3af", fontSize: "12px" }}>
-      Read Me Power-Up Active
-    </div>
+    <div style={{ color: "#888", padding: 20 }}>Read Me Power-Up Active</div>
   );
 }
 
