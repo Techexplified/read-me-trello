@@ -29,31 +29,25 @@ function App() {
         });
       },
 
-      // SAFE BOARD LOAD TRIGGER
-      "board-header-buttons": function (t) {
-        return t.get("board", "shared", "readme").then((content) => {
-          if (!content) return [];
+      "board-header-buttons": async function (t) {
+        const content = await t.get("board", "shared", "readme");
+        if (!content) return [];
 
-          return [
-            {
-              text: "📖 Read Me",
-              callback: (t) => {
-                return t
-                  .get("member", "private", "dismissedReadme", false)
-                  .then((dismissed) => {
-                    if (!dismissed) {
-                      t.set("member", "private", "dismissedReadme", true);
-                      return t.modal({
-                        title: "Board Read Me",
-                        url: "./index.html?view",
-                        height: 500,
-                      });
-                    }
-                  });
-              },
-            },
-          ];
-        });
+        return [
+          {
+            icon: {
+              light:
+                "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDFMOCA1IDQgMSAxIDMgMyAxMiA5IDggMTIgMTIgMTMgMTIiIGZpbGw9IiM3RjdBMEYiLz4KPC9zdmc+",
+            }, // 📖 icon base64
+            text: "Read Me",
+            callback: (t) =>
+              t.modal({
+                title: "Board Read Me",
+                url: "./index.html?view",
+                height: 500,
+              }),
+          },
+        ];
       },
     });
   }, []);
