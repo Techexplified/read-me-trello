@@ -28,6 +28,21 @@ function App() {
           height: 600,
         });
       },
+
+      // SAFE BOARD LOAD TRIGGER
+      "board-header-buttons": async function (t) {
+        const content = await t.get("board", "shared", "readme");
+
+        if (content) {
+          t.modal({
+            title: "Board Read Me",
+            url: "./index.html?view",
+            height: 500,
+          });
+        }
+
+        return [];
+      },
     });
   }, []);
 

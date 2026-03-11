@@ -30,18 +30,30 @@ function App() {
       },
 
       // SAFE BOARD LOAD TRIGGER
-      "board-header-buttons": async function (t) {
-        const content = await t.get("board", "shared", "readme");
+      "board-header-buttons": function (t) {
+        return t.get("board", "shared", "readme").then((content) => {
+          if (!content) return [];
 
-        if (content) {
-          t.modal({
-            title: "Board Read Me",
-            url: "./index.html?view",
-            height: 500,
-          });
-        }
-
-        return [];
+          return [
+            {
+              text: "📖 Read Me",
+              callback: (t) => {
+                return t
+                  .get("member", "private", "dismissedReadme", false)
+                  .then((dismissed) => {
+                    if (!dismissed) {
+                      t.set("member", "private", "dismissedReadme", true);
+                      return t.modal({
+                        title: "Board Read Me",
+                        url: "./index.html?view",
+                        height: 500,
+                      });
+                    }
+                  });
+              },
+            },
+          ];
+        });
       },
     });
   }, []);

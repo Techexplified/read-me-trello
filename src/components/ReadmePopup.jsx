@@ -37,6 +37,14 @@ export default function ReadmePopup() {
       >
         <ReactMarkdown>{content}</ReactMarkdown>
       </div>
+
+      <button
+        onClick={() =>
+          t.set("member", "private", "dismissedReadme", true) && t.closeModal()
+        }
+      >
+        Dismiss (won't show again)
+      </button>
     </div>
   );
 }
