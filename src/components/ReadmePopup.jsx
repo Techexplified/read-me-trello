@@ -17,8 +17,7 @@ export default function ReadmePopup() {
   };
 
   const handleCheckboxChange = async (e) => {
-    // If checked, we set autoShow to false so it stops popping up
-    await t.set("board", "shared", "settings", { autoShow: !e.target.checked });
+    await t.set("member", "private", "seenReadme", e.target.checked);
   };
 
   return (

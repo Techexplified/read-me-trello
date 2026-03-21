@@ -3,9 +3,7 @@ import { useState, useEffect } from "react";
 export default function Editor() {
   const [content, setContent] = useState("");
   const [autoShow, setAutoShow] = useState(true);
-  const [showButton, setShowButton] = useState(true);
-  const [showType, setShowType] = useState("always"); // 'always', 'non-members', 'first-visit', 'updated'
-
+  const [trigger, setTrigger] = useState("always");
   const t = window.TrelloPowerUp.iframe();
 
   useEffect(() => {
@@ -15,50 +13,37 @@ export default function Editor() {
       if (saved) setContent(saved);
       if (settings) {
         setAutoShow(settings.autoShow ?? true);
-        setShowButton(settings.showButton ?? true);
-        setShowType(settings.showType ?? "always");
+        setTrigger(settings.trigger ?? "always");
       }
     }
     loadData();
   }, []);
 
   const handleSave = async () => {
-    // We save a timestamp so the "Whenever Read Me is updated" logic works
-    const lastUpdated = Date.now();
     await t.set("board", "shared", "readme", content);
+    await t.set("board", "shared", "updatedAt", Date.now());
     await t.set("board", "shared", "settings", {
       autoShow,
-      showButton,
-      showType,
-      lastUpdated,
+      trigger,
     });
+    // Go back to the View screen after saving
     window.location.search = "?view";
   };
 
   return (
-    <div style={{ padding: 20, color: "white", fontFamily: "sans-serif" }}>
+    <div style={{ padding: 20 }}>
       <textarea
         value={content}
         onChange={(e) => setContent(e.target.value)}
         style={{
           width: "100%",
-          height: "250px",
+          height: "300px",
           background: "#1d2125",
           color: "white",
-          borderRadius: "3px",
-          border: "1px solid #444",
         }}
       />
 
-      <div
-        style={{
-          marginTop: 20,
-          display: "flex",
-          flexDirection: "column",
-          gap: "10px",
-        }}
-      >
-        {/* Main Toggles */}
+      <div style={{ marginTop: 20 }}>
         <label>
           <input
             type="checkbox"
@@ -68,81 +53,33 @@ export default function Editor() {
           Pop-up Read Me when board loads
         </label>
 
-        {/* Nested Options (Only enabled if autoShow is true) */}
-        <div
-          style={{
-            marginLeft: 25,
-            opacity: autoShow ? 1 : 0.5,
-            pointerEvents: autoShow ? "auto" : "none",
-            display: "flex",
-            flexDirection: "column",
-            gap: "5px",
-          }}
-        >
-          <label>
-            <input
-              type="radio"
-              name="type"
-              checked={showType === "always"}
-              onChange={() => setShowType("always")}
-            />{" "}
-            Always
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="type"
-              checked={showType === "non-members"}
-              onChange={() => setShowType("non-members")}
-            />{" "}
-            Only to non-members
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="type"
-              checked={showType === "first-visit"}
-              onChange={() => setShowType("first-visit")}
-            />{" "}
-            On user's first visit
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="type"
-              checked={showType === "updated"}
-              onChange={() => setShowType("updated")}
-            />{" "}
-            Whenever Read Me is updated
-          </label>
-        </div>
-
-        <label>
-          <input
-            type="checkbox"
-            checked={showButton}
-            onChange={(e) => setShowButton(e.target.checked)}
-          />{" "}
-          Show "Read Me" button on the board
-        </label>
+        {autoShow && (
+          <div style={{ marginLeft: 20, marginTop: 10 }}>
+            {[
+              { label: "Always", value: "always" },
+              { label: "Only to non-members", value: "non-members" },
+              { label: "On user's first visit", value: "first" },
+              { label: "Whenever Read Me is updated", value: "updated" },
+            ].map((opt) => (
+              <label
+                key={opt.value}
+                style={{ display: "block", margin: "5px 0" }}
+              >
+                <input
+                  type="radio"
+                  checked={trigger === opt.value}
+                  onChange={() => setTrigger(opt.value)}
+                />{" "}
+                {opt.label}
+              </label>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div style={{ marginTop: 20, textAlign: "right" }}>
-        <button
-          onClick={handleSave}
-          style={{
-            padding: "8px 16px",
-            background: "#579dff",
-            border: "none",
-            color: "black",
-            borderRadius: "3px",
-            fontWeight: "bold",
-            cursor: "pointer",
-          }}
-        >
-          Save
-        </button>
-      </div>
+      <button onClick={handleSave} style={{ marginTop: 20 }}>
+        Save
+      </button>
     </div>
   );
 }

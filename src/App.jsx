@@ -3,75 +3,63 @@ import { useEffect } from "react";
 function App() {
   useEffect(() => {
     window.TrelloPowerUp.initialize({
-      "board-buttons": async function (t) {
-        const settings = await t.get("board", "shared", "settings");
-        const boardId = t.getContext().board;
-        const sessionKey = `readme-autoshow-${boardId}`;
+      "board-buttons": function (t) {
+        const sessionKey = `readme-${t.getContext().board}`;
 
-        // --- AUTO-SHOW EVALUATION ---
-        if (!sessionStorage.getItem(sessionKey) && settings?.autoShow) {
-          let shouldShow = false;
+        if (!sessionStorage.getItem(sessionKey)) {
+          t.get("board", "shared", "settings").then(async (settings) => {
+            const config = {
+              autoShow: true,
+              trigger: "always",
+              ...settings,
+            };
 
-          switch (settings.showType) {
-            case "always":
-              shouldShow = true;
-              break;
+            if (!config.autoShow) return;
 
-            case "non-members": {
-              // Braces added here
-              const context = t.getContext();
-              // Only show to users who are 'observers' or not logged in as full members
-              shouldShow = context.permissions?.board === "observer";
-              break;
-            }
+            const member = await t.member();
+            const isMember = member.memberType === "normal";
 
-            case "first-visit": {
-              // Braces added here
-              const hasSeen = await t.get("member", "private", "hasSeenReadme");
-              if (!hasSeen) {
-                await t.set("member", "private", "hasSeenReadme", true);
+            const seen = await t.get("member", "private", "seenReadme");
+            const lastUpdated = await t.get("board", "shared", "updatedAt");
+            const lastSeen = await t.get("member", "private", "lastSeenAt");
+
+            let shouldShow = false;
+
+            switch (config.trigger) {
+              case "always":
                 shouldShow = true;
-              }
-              break;
-            }
+                break;
 
-            case "updated": {
-              // Braces added here
-              const lastSeenTime = await t.get(
-                "member",
-                "private",
-                "lastSeenUpdateTime",
-              );
-              // Compare the user's last seen time with the board's last updated time
-              if (!lastSeenTime || lastSeenTime < settings.lastUpdated) {
-                await t.set(
-                  "member",
-                  "private",
-                  "lastSeenUpdateTime",
-                  Date.now(),
-                );
+              case "first":
+                shouldShow = !seen;
+                break;
+
+              case "non-members":
+                shouldShow = !isMember;
+                break;
+
+              case "updated":
+                shouldShow = !lastSeen || lastSeen < lastUpdated;
+                break;
+
+              default:
                 shouldShow = true;
-              }
-              break;
             }
 
-            default:
-              shouldShow = true;
-          }
+            if (shouldShow) {
+              await t.modal({
+                title: "Read Me",
+                url: "./index.html?view",
+                height: 500,
+              });
 
-          if (shouldShow) {
-            t.modal({
-              title: "Read Me",
-              url: "./index.html?view",
-              height: 500,
-            });
-            sessionStorage.setItem(sessionKey, "true");
-          }
+              await t.set("member", "private", "seenReadme", true);
+              await t.set("member", "private", "lastSeenAt", Date.now());
+            }
+          });
+
+          sessionStorage.setItem(sessionKey, "true");
         }
-
-        // --- BUTTON VISIBILITY LOGIC ---
-        // Only return the button if 'Show "Read Me" button' is checked
-        if (settings?.showButton === false) return [];
 
         return [
           {
