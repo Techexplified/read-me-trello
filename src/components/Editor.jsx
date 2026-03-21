@@ -19,13 +19,10 @@ export default function Editor() {
     loadData();
   }, []);
 
-  const handleSave = async () => {
+  const handleSave = async (e) => {
     await t.set("board", "shared", "readme", content);
     await t.set("board", "shared", "updatedAt", Date.now());
-    await t.set("board", "shared", "settings", {
-      autoShow,
-      trigger,
-    });
+    await t.set("member", "private", "seenReadme", e.target.checked);
     // Go back to the View screen after saving
     window.location.search = "?view";
   };
