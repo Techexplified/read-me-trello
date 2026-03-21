@@ -19,14 +19,18 @@ export default function Editor() {
     loadData();
   }, []);
 
-  const handleSave = async (e) => {
+  const handleSave = async () => {
     await t.set("board", "shared", "readme", content);
+
     await t.set("board", "shared", "updatedAt", Date.now());
-    await t.set("member", "private", "seenReadme", e.target.checked);
-    // Go back to the View screen after saving
+
+    await t.set("board", "shared", "settings", {
+      autoShow,
+      trigger,
+    });
+
     window.location.search = "?view";
   };
-
   return (
     <div style={{ padding: 20 }}>
       <textarea

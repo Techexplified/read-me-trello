@@ -1,59 +1,66 @@
 import { useEffect } from "react";
 
+let hasAutoShown = false;
+
 function App() {
   useEffect(() => {
     window.TrelloPowerUp.initialize({
       "board-buttons": function (t) {
-        t.get("board", "shared", "settings").then(async (settings) => {
-          const config = {
-            autoShow: true,
-            trigger: "always",
-            ...settings,
-          };
+        // ✅ RUN ONLY ONCE
+        if (!hasAutoShown) {
+          hasAutoShown = true;
 
-          if (!config.autoShow) return;
+          t.get("board", "shared", "settings").then(async (settings) => {
+            const config = {
+              autoShow: true,
+              trigger: "always",
+              ...settings,
+            };
 
-          const member = await t.member();
-          const isMember = member.memberType === "normal";
+            if (!config.autoShow) return;
 
-          const seen = await t.get("member", "private", "seenReadme");
-          const lastUpdated = await t.get("board", "shared", "updatedAt");
-          const lastSeen = await t.get("member", "private", "lastSeenAt");
+            const member = await t.member();
+            const isMember = member.memberType === "normal";
 
-          let shouldShow = false;
+            const seen = await t.get("member", "private", "seenReadme");
+            const lastUpdated = await t.get("board", "shared", "updatedAt");
+            const lastSeen = await t.get("member", "private", "lastSeenAt");
 
-          switch (config.trigger) {
-            case "always":
-              shouldShow = true;
-              break;
+            let shouldShow = false;
 
-            case "first":
-              shouldShow = !seen;
-              break;
+            switch (config.trigger) {
+              case "always":
+                shouldShow = true;
+                break;
 
-            case "non-members":
-              shouldShow = !isMember;
-              break;
+              case "first":
+                shouldShow = !seen;
+                break;
 
-            case "updated":
-              shouldShow = !lastSeen || lastSeen < lastUpdated;
-              break;
+              case "non-members":
+                shouldShow = !isMember;
+                break;
 
-            default:
-              shouldShow = true;
-          }
+              case "updated":
+                shouldShow = !lastSeen || lastSeen < lastUpdated;
+                break;
 
-          if (shouldShow) {
-            await t.modal({
-              title: "Read Me",
-              url: "./index.html?view",
-              height: 500,
-            });
+              default:
+                shouldShow = true;
+            }
 
-            await t.set("member", "private", "seenReadme", true);
-            await t.set("member", "private", "lastSeenAt", Date.now());
-          }
-        });
+            if (shouldShow) {
+              await t.modal({
+                title: "Read Me",
+                url: "./index.html?view",
+                height: 500,
+              });
+
+              await t.set("member", "private", "seenReadme", true);
+              await t.set("member", "private", "lastSeenAt", Date.now());
+            }
+          });
+        }
 
         return [
           {
@@ -67,6 +74,7 @@ function App() {
           },
         ];
       },
+
       "show-settings": (t) =>
         t.modal({
           title: "Read Me Configuration",
