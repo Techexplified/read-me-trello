@@ -5,7 +5,6 @@ export default function ReadmePopup() {
   const [content, setContent] = useState("");
   const t = window.TrelloPowerUp.iframe();
 
-  // Trello-style Theme Constants
   const THEME = {
     bg: "#1d2125",
     text: "#b6c2cf",
@@ -36,24 +35,27 @@ export default function ReadmePopup() {
   return (
     <div
       style={{
-        padding: "24px 32px 80px 32px", // Extra bottom padding for the fixed footer
+        display: "flex",
+        flexDirection: "column",
+        height: "100vh", // Fills the modal exactly
         color: THEME.text,
         backgroundColor: THEME.bg,
-        minHeight: "100vh",
         fontFamily:
           "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
         position: "relative",
+        overflow: "hidden", // Prevents the double scrollbar
       }}
     >
-      {/* Edit Pencil Button */}
+      {/* Edit Pencil Button - Kept absolute so it stays at the top-right */}
       <div
         onClick={goToEditor}
         title="Edit Read Me"
         style={{
           cursor: "pointer",
           position: "absolute",
-          top: "16px",
-          right: "16px", // Moved to top-right to match Trello standard button placement
+          top: "12px",
+          right: "12px",
+          zIndex: 10,
           padding: "8px",
           borderRadius: "4px",
           display: "flex",
@@ -74,11 +76,13 @@ export default function ReadmePopup() {
         </span>
       </div>
 
-      {/* Markdown Content Area */}
+      {/* Scrollable Markdown Content Area */}
       <div
         className="markdown-body"
         style={{
-          marginTop: "20px",
+          flex: 1, // Takes up all available space
+          overflowY: "auto", // Only this part scrolls if text is long
+          padding: "32px",
           lineHeight: "1.6",
           fontSize: "14px",
         }}
@@ -91,6 +95,10 @@ export default function ReadmePopup() {
             .markdown-body code { background: #2c333a; padding: 2px 4px; borderRadius: 3px; font-family: monospace; }
             .markdown-body ul, .markdown-body ol { padding-left: 20px; }
             .markdown-body blockquote { border-left: 4px solid ${THEME.border}; padding-left: 16px; color: ${THEME.muted}; font-style: italic; }
+            /* Custom Scrollbar for Trello look */
+            .markdown-body::-webkit-scrollbar { width: 8px; }
+            .markdown-body::-webkit-scrollbar-track { background: transparent; }
+            .markdown-body::-webkit-scrollbar-thumb { background: #454f59; borderRadius: 10px; }
           `}
         </style>
         <ReactMarkdown>{content}</ReactMarkdown>
@@ -99,15 +107,12 @@ export default function ReadmePopup() {
       {/* Footer Checkbox Area */}
       <div
         style={{
-          position: "fixed",
-          bottom: 0,
-          left: 0,
-          right: 0,
+          flexShrink: 0, // Prevents footer from squishing
           padding: "16px 32px",
           backgroundColor: THEME.bg,
           borderTop: `1px solid ${THEME.border}`,
           display: "flex",
-          justifyContent: "flex-end", // Aligns to the right like your screenshot
+          justifyContent: "flex-end",
           fontSize: "13px",
           color: THEME.muted,
         }}

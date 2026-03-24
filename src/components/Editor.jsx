@@ -6,7 +6,6 @@ export default function Editor() {
   const [trigger, setTrigger] = useState("always");
   const t = window.TrelloPowerUp.iframe();
 
-  // Trello-style colors and constants
   const COLORS = {
     bg: "#1d2125",
     border: "#454f59",
@@ -40,12 +39,16 @@ export default function Editor() {
   return (
     <div
       style={{
-        padding: "24px",
+        padding: "20px", // Reduced padding slightly to save space
         backgroundColor: COLORS.bg,
-        minHeight: "100vh",
+        height: "100%", // Changed from 100vh to 100%
         color: COLORS.text,
+        overflow: "hidden", // Prevents the outer scrollbar
+        display: "flex",
+        flexDirection: "column",
+        boxSizing: "border-box",
         fontFamily:
-          "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif",
+          "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
       }}
     >
       {/* Markdown Editor */}
@@ -55,8 +58,8 @@ export default function Editor() {
         placeholder="Enter your board instructions here (Markdown supported)..."
         style={{
           width: "100%",
-          height: "320px",
-          background: "#091e420f", // Slight transparency effect
+          height: "240px", // Reduced height to ensure settings fit below
+          background: "#091e420f",
           border: `2px solid ${COLORS.border}`,
           borderRadius: "3px",
           color: "white",
@@ -72,84 +75,74 @@ export default function Editor() {
       />
 
       {/* Settings Section */}
-      <div
-        style={{
-          marginTop: "24px",
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "24px",
-        }}
-      >
-        <div style={{ flex: "1 1 300px" }}>
-          <label
+      <div style={{ marginTop: "16px", flexShrink: 0 }}>
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            fontWeight: "500",
+            cursor: "pointer",
+            fontSize: "14px",
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={autoShow}
+            onChange={(e) => setAutoShow(e.target.checked)}
+            style={{ width: "16px", height: "16px", cursor: "pointer" }}
+          />
+          Pop-up Read Me when board loads
+        </label>
+
+        {autoShow && (
+          <div
             style={{
+              marginLeft: "26px",
+              marginTop: "8px",
+              paddingLeft: "12px",
+              borderLeft: `2px solid ${COLORS.border}`,
               display: "flex",
-              alignItems: "center",
-              gap: "10px",
-              fontWeight: "500",
-              cursor: "pointer",
-              fontSize: "14px",
+              flexDirection: "column",
+              gap: "6px",
             }}
           >
-            <input
-              type="checkbox"
-              checked={autoShow}
-              onChange={(e) => setAutoShow(e.target.checked)}
-              style={{ width: "16px", height: "16px", cursor: "pointer" }}
-            />
-            Pop-up Read Me when board loads
-          </label>
-
-          {autoShow && (
-            <div
-              style={{
-                marginLeft: "26px",
-                marginTop: "12px",
-                paddingLeft: "12px",
-                borderLeft: `2px solid ${COLORS.border}`,
-                display: "flex",
-                flexDirection: "column",
-                gap: "8px",
-              }}
-            >
-              {[
-                { label: "Always", value: "always" },
-                { label: "Only to non-members", value: "non-members" },
-                { label: "On user's first visit", value: "first" },
-                { label: "Whenever Read Me is updated", value: "updated" },
-              ].map((opt) => (
-                <label
-                  key={opt.value}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    fontSize: "13px",
-                    color: trigger === opt.value ? "white" : COLORS.textMuted,
-                    cursor: "pointer",
-                    transition: "color 0.2s",
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name="trigger"
-                    checked={trigger === opt.value}
-                    onChange={() => setTrigger(opt.value)}
-                    style={{ cursor: "pointer" }}
-                  />
-                  {opt.label}
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
+            {[
+              { label: "Always", value: "always" },
+              { label: "Only to non-members", value: "non-members" },
+              { label: "On user's first visit", value: "first" },
+              { label: "Whenever Read Me is updated", value: "updated" },
+            ].map((opt) => (
+              <label
+                key={opt.value}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "13px",
+                  color: trigger === opt.value ? "white" : COLORS.textMuted,
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="radio"
+                  name="trigger"
+                  checked={trigger === opt.value}
+                  onChange={() => setTrigger(opt.value)}
+                  style={{ cursor: "pointer" }}
+                />
+                {opt.label}
+              </label>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Footer Actions */}
       <div
         style={{
-          marginTop: "32px",
-          paddingTop: "16px",
+          marginTop: "auto", // Pushes footer to bottom without overflow
+          paddingTop: "12px",
           borderTop: `1px solid ${COLORS.border}`,
           display: "flex",
           justifyContent: "flex-end",
@@ -166,7 +159,6 @@ export default function Editor() {
             borderRadius: "3px",
             cursor: "pointer",
             fontSize: "14px",
-            fontWeight: "500",
           }}
         >
           Preview
@@ -182,7 +174,6 @@ export default function Editor() {
             cursor: "pointer",
             fontSize: "14px",
             fontWeight: "bold",
-            transition: "background-color 0.2s",
           }}
           onMouseOver={(e) =>
             (e.target.style.backgroundColor = COLORS.primaryHover)
