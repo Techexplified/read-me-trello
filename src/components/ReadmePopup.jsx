@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 
 export default function ReadmePopup() {
   const [content, setContent] = useState("");
+  const [checked, setChecked] = useState(false);
   const t = window.TrelloPowerUp.iframe();
 
   const THEME = {
@@ -16,12 +17,19 @@ export default function ReadmePopup() {
   };
 
   useEffect(() => {
-    t.get("board", "shared", "readme").then((data) =>
+    async function load() {
+      const data = await t.get("board", "shared", "readme");
+      const seen = await t.get("member", "private", "seenReadme");
+
       setContent(
         data ||
           "Welcome to the board! Click the edit icon to add instructions.",
-      ),
-    );
+      );
+
+      setChecked(seen || false);
+    }
+
+    load();
   }, []);
 
   const goToEditor = () => {
@@ -29,7 +37,9 @@ export default function ReadmePopup() {
   };
 
   const handleCheckboxChange = async (e) => {
-    await t.set("member", "private", "seenReadme", e.target.checked);
+    const value = e.target.checked;
+    setChecked(value);
+    await t.set("member", "private", "seenReadme", value);
   };
 
   return (
@@ -128,6 +138,7 @@ export default function ReadmePopup() {
         >
           <input
             type="checkbox"
+            checked={checked}
             onChange={handleCheckboxChange}
             style={{ cursor: "pointer", width: "15px", height: "15px" }}
           />

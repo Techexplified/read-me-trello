@@ -28,25 +28,30 @@ function App() {
 
             let shouldShow = false;
 
-            switch (config.trigger) {
-              case "always":
-                shouldShow = true;
-                break;
+            // GLOBAL OVERRIDE (IMPORTANT)
+            if (seen === true) {
+              shouldShow = false;
+            } else {
+              switch (config.trigger) {
+                case "always":
+                  shouldShow = true;
+                  break;
 
-              case "first":
-                shouldShow = !seen;
-                break;
+                case "first":
+                  shouldShow = !seen;
+                  break;
 
-              case "non-members":
-                shouldShow = !isMember;
-                break;
+                case "non-members":
+                  shouldShow = !isMember;
+                  break;
 
-              case "updated":
-                shouldShow = !lastSeen || lastSeen < lastUpdated;
-                break;
+                case "updated":
+                  shouldShow = !lastSeen || lastSeen < lastUpdated;
+                  break;
 
-              default:
-                shouldShow = true;
+                default:
+                  shouldShow = true;
+              }
             }
 
             if (shouldShow) {
