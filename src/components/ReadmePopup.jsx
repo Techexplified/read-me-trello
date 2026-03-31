@@ -7,7 +7,7 @@ export default function ReadmePopup() {
   const t = window.TrelloPowerUp.iframe();
 
   const THEME = {
-    bg: "#1d2125",
+    bg: "#1d2125", // Trello Dark Modal BG
     text: "#b6c2cf",
     header: "#ffffff",
     border: "#454f59",
@@ -20,15 +20,12 @@ export default function ReadmePopup() {
     async function load() {
       const data = await t.get("board", "shared", "readme");
       const seen = await t.get("member", "private", "seenReadme");
-
       setContent(
         data ||
           "Welcome to the board! Click the edit icon to add instructions.",
       );
-
       setChecked(seen || false);
     }
-
     load();
   }, []);
 
@@ -47,16 +44,16 @@ export default function ReadmePopup() {
       style={{
         display: "flex",
         flexDirection: "column",
-        height: "100vh", // Fills the modal exactly
+        height: "100vh",
         color: THEME.text,
         backgroundColor: THEME.bg,
         fontFamily:
           "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
         position: "relative",
-        overflow: "hidden", // Prevents the double scrollbar
+        overflow: "hidden", // Removes the extra side scrollbar
       }}
     >
-      {/* Edit Pencil Button - Kept absolute so it stays at the top-right */}
+      {/* SVG Edit Icon */}
       <div
         onClick={goToEditor}
         title="Edit Read Me"
@@ -69,10 +66,7 @@ export default function ReadmePopup() {
           padding: "8px",
           borderRadius: "4px",
           display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
           transition: "background-color 0.2s",
-          fontSize: "18px",
         }}
         onMouseOver={(e) =>
           (e.currentTarget.style.backgroundColor = THEME.iconHover)
@@ -81,17 +75,26 @@ export default function ReadmePopup() {
           (e.currentTarget.style.backgroundColor = "transparent")
         }
       >
-        <span role="img" aria-label="edit">
-          ✏️
-        </span>
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+        </svg>
       </div>
 
-      {/* Scrollable Markdown Content Area */}
       <div
         className="markdown-body"
         style={{
-          flex: 1, // Takes up all available space
-          overflowY: "auto", // Only this part scrolls if text is long
+          flex: 1,
+          overflowY: "auto",
           padding: "32px",
           lineHeight: "1.6",
           fontSize: "14px",
@@ -101,23 +104,19 @@ export default function ReadmePopup() {
           {`
             .markdown-body h1, .markdown-body h2 { color: ${THEME.header}; border-bottom: 1px solid ${THEME.border}; padding-bottom: 8px; margin-top: 24px; }
             .markdown-body a { color: ${THEME.link}; text-decoration: none; }
-            .markdown-body a:hover { text-decoration: underline; }
-            .markdown-body code { background: #2c333a; padding: 2px 4px; borderRadius: 3px; font-family: monospace; }
+            .markdown-body code { background: #22272b; padding: 2px 4px; borderRadius: 3px; font-family: monospace; }
             .markdown-body ul, .markdown-body ol { padding-left: 20px; }
-            .markdown-body blockquote { border-left: 4px solid ${THEME.border}; padding-left: 16px; color: ${THEME.muted}; font-style: italic; }
-            /* Custom Scrollbar for Trello look */
-            .markdown-body::-webkit-scrollbar { width: 8px; }
-            .markdown-body::-webkit-scrollbar-track { background: transparent; }
-            .markdown-body::-webkit-scrollbar-thumb { background: #454f59; borderRadius: 10px; }
+            /* Hide scrollbar for Chrome, Safari and Opera */
+            .markdown-body::-webkit-scrollbar { display: none; }
+            .markdown-body { -ms-overflow-style: none; scrollbar-width: none; }
           `}
         </style>
         <ReactMarkdown>{content}</ReactMarkdown>
       </div>
 
-      {/* Footer Checkbox Area */}
       <div
         style={{
-          flexShrink: 0, // Prevents footer from squishing
+          flexShrink: 0,
           padding: "16px 32px",
           backgroundColor: THEME.bg,
           borderTop: `1px solid ${THEME.border}`,
@@ -133,7 +132,6 @@ export default function ReadmePopup() {
             alignItems: "center",
             gap: "8px",
             cursor: "pointer",
-            userSelect: "none",
           }}
         >
           <input

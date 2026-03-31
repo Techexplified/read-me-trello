@@ -7,7 +7,8 @@ export default function Editor() {
   const t = window.TrelloPowerUp.iframe();
 
   const COLORS = {
-    bg: "#1d2125",
+    bg: "#1d2125", // Container matches modal
+    inputBg: "#22272b", // Only the input is different
     border: "#454f59",
     text: "#b6c2cf",
     textMuted: "#8c9bab",
@@ -39,11 +40,11 @@ export default function Editor() {
   return (
     <div
       style={{
-        padding: "20px", // Reduced padding slightly to save space
+        padding: "24px",
         backgroundColor: COLORS.bg,
-        height: "100%", // Changed from 100vh to 100%
+        height: "100vh",
         color: COLORS.text,
-        overflow: "hidden", // Prevents the outer scrollbar
+        overflow: "hidden", // Removes outer scrollbar
         display: "flex",
         flexDirection: "column",
         boxSizing: "border-box",
@@ -51,16 +52,15 @@ export default function Editor() {
           "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
       }}
     >
-      {/* Markdown Editor */}
       <textarea
         value={content}
         onChange={(e) => setContent(e.target.value)}
         placeholder="Enter your board instructions here (Markdown supported)..."
         style={{
           width: "100%",
-          height: "240px", // Reduced height to ensure settings fit below
-          background: "#091e420f",
-          border: `2px solid ${COLORS.border}`,
+          height: "260px",
+          background: COLORS.inputBg, // Distinct color for input component
+          border: `1px solid ${COLORS.border}`,
           borderRadius: "3px",
           color: "white",
           padding: "12px",
@@ -74,8 +74,7 @@ export default function Editor() {
         onBlur={(e) => (e.target.style.borderColor = COLORS.border)}
       />
 
-      {/* Settings Section */}
-      <div style={{ marginTop: "16px", flexShrink: 0 }}>
+      <div style={{ marginTop: "20px", flexShrink: 0 }}>
         <label
           style={{
             display: "flex",
@@ -99,12 +98,12 @@ export default function Editor() {
           <div
             style={{
               marginLeft: "26px",
-              marginTop: "8px",
+              marginTop: "12px",
               paddingLeft: "12px",
               borderLeft: `2px solid ${COLORS.border}`,
               display: "flex",
               flexDirection: "column",
-              gap: "6px",
+              gap: "8px",
             }}
           >
             {[
@@ -138,11 +137,10 @@ export default function Editor() {
         )}
       </div>
 
-      {/* Footer Actions */}
       <div
         style={{
-          marginTop: "auto", // Pushes footer to bottom without overflow
-          paddingTop: "12px",
+          marginTop: "auto",
+          paddingTop: "16px",
           borderTop: `1px solid ${COLORS.border}`,
           display: "flex",
           justifyContent: "flex-end",
@@ -175,10 +173,6 @@ export default function Editor() {
             fontSize: "14px",
             fontWeight: "bold",
           }}
-          onMouseOver={(e) =>
-            (e.target.style.backgroundColor = COLORS.primaryHover)
-          }
-          onMouseOut={(e) => (e.target.style.backgroundColor = COLORS.primary)}
         >
           Save
         </button>
