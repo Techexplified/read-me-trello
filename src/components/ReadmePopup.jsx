@@ -46,7 +46,7 @@ export default function ReadmePopup() {
         flexDirection: "column",
         height: "100%",
         color: THEME.text,
-        backgroundColor: THEME.bg,
+        // backgroundColor: THEME.bg,
         fontFamily:
           "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
       }}
@@ -92,21 +92,21 @@ export default function ReadmePopup() {
         className="markdown-body"
         style={{
           flex: 1,
-          padding: "20px 24px", // tighter like Trello
+          overflowY: "auto",
+          padding: "32px",
           lineHeight: "1.6",
           fontSize: "14px",
-          backgroundColor: THEME.bg, // 🔥 SAME as container
-          display: "flex",
-          alignItems: "flex-start",
         }}
       >
         <style>
           {`
             .markdown-body h1, .markdown-body h2 { color: ${THEME.header}; border-bottom: 1px solid ${THEME.border}; padding-bottom: 8px; margin-top: 24px; }
             .markdown-body a { color: ${THEME.link}; text-decoration: none; }
-            .markdown-body code { background: transparent !important; padding: 2px 4px; borderRadius: 3px; font-family: monospace; }
+            .markdown-body code { background: #22272b; padding: 2px 4px; borderRadius: 3px; font-family: monospace; }
             .markdown-body ul, .markdown-body ol { padding-left: 20px; }
             /* Hide scrollbar for Chrome, Safari and Opera */
+            .markdown-body::-webkit-scrollbar { display: none; }
+            .markdown-body { -ms-overflow-style: none; scrollbar-width: none; }
           `}
         </style>
         <ReactMarkdown>{content}</ReactMarkdown>
@@ -114,11 +114,13 @@ export default function ReadmePopup() {
 
       <div
         style={{
-          padding: "12px 20px",
+          flexShrink: 0,
+          padding: "16px 32px",
+          backgroundColor: THEME.bg,
           borderTop: `1px solid ${THEME.border}`,
           display: "flex",
           justifyContent: "flex-end",
-          fontSize: "12px",
+          fontSize: "13px",
           color: THEME.muted,
         }}
       >
