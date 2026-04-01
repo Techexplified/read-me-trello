@@ -44,12 +44,11 @@ export default function ReadmePopup() {
       style={{
         display: "flex",
         flexDirection: "column",
-        height: "100%", // FIXED
+        height: "100%",
         color: THEME.text,
         backgroundColor: THEME.bg,
         fontFamily:
           "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-        position: "relative",
       }}
     >
       {/* SVG Edit Icon */}
@@ -93,17 +92,19 @@ export default function ReadmePopup() {
         className="markdown-body"
         style={{
           flex: 1,
-          overflowY: "auto",
-          padding: "24px 32px",
+          padding: "20px 24px", // tighter like Trello
           lineHeight: "1.6",
           fontSize: "14px",
+          backgroundColor: THEME.bg, // 🔥 SAME as container
+          display: "flex",
+          alignItems: "flex-start",
         }}
       >
         <style>
           {`
             .markdown-body h1, .markdown-body h2 { color: ${THEME.header}; border-bottom: 1px solid ${THEME.border}; padding-bottom: 8px; margin-top: 24px; }
             .markdown-body a { color: ${THEME.link}; text-decoration: none; }
-            .markdown-body code { background: #22272b; padding: 2px 4px; borderRadius: 3px; font-family: monospace; }
+            .markdown-body code { background: transparent !important; padding: 2px 4px; borderRadius: 3px; font-family: monospace; }
             .markdown-body ul, .markdown-body ol { padding-left: 20px; }
             /* Hide scrollbar for Chrome, Safari and Opera */
           `}
@@ -113,13 +114,11 @@ export default function ReadmePopup() {
 
       <div
         style={{
-          flexShrink: 0,
-          padding: "16px 32px",
-          backgroundColor: THEME.bg,
+          padding: "12px 20px",
           borderTop: `1px solid ${THEME.border}`,
           display: "flex",
           justifyContent: "flex-end",
-          fontSize: "13px",
+          fontSize: "12px",
           color: THEME.muted,
         }}
       >

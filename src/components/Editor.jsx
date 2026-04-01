@@ -41,7 +41,7 @@ export default function Editor() {
     <div
       style={{
         padding: "20px",
-        backgroundColor: COLORS.bg,
+        // backgroundColor: COLORS.bg,
         color: COLORS.text,
         display: "flex",
         flexDirection: "column",
