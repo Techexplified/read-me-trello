@@ -113,11 +113,13 @@ export default function ReadmePopup() {
 
       <div
         style={{
-          padding: "12px 24px",
+          flexShrink: 0,
+          padding: "16px 32px",
+          backgroundColor: THEME.bg,
           borderTop: `1px solid ${THEME.border}`,
           display: "flex",
           justifyContent: "flex-end",
-          fontSize: "12px",
+          fontSize: "13px",
           color: THEME.muted,
         }}
       >
