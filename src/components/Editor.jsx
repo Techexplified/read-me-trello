@@ -40,13 +40,12 @@ export default function Editor() {
   return (
     <div
       style={{
-        padding: "24px",
+        padding: "20px",
         backgroundColor: COLORS.bg,
-        height: "100vh",
         color: COLORS.text,
-        overflow: "hidden", // Removes outer scrollbar
         display: "flex",
         flexDirection: "column",
+        gap: "16px",
         boxSizing: "border-box",
         fontFamily:
           "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
@@ -58,20 +57,18 @@ export default function Editor() {
         placeholder="Enter your board instructions here (Markdown supported)..."
         style={{
           width: "100%",
-          height: "260px",
-          background: COLORS.inputBg, // Distinct color for input component
+          minHeight: "180px", // smaller + flexible
+          maxHeight: "260px",
+          background: COLORS.inputBg,
           border: `1px solid ${COLORS.border}`,
           borderRadius: "3px",
           color: "white",
           padding: "12px",
           fontSize: "14px",
-          resize: "none",
+          resize: "vertical",
           outline: "none",
           boxSizing: "border-box",
-          transition: "border-color 0.2s ease",
         }}
-        onFocus={(e) => (e.target.style.borderColor = COLORS.textareaFocus)}
-        onBlur={(e) => (e.target.style.borderColor = COLORS.border)}
       />
 
       <div style={{ marginTop: "20px", flexShrink: 0 }}>
@@ -97,13 +94,13 @@ export default function Editor() {
         {autoShow && (
           <div
             style={{
-              marginLeft: "26px",
-              marginTop: "12px",
+              marginLeft: "24px",
+              marginTop: "8px",
               paddingLeft: "12px",
               borderLeft: `2px solid ${COLORS.border}`,
               display: "flex",
               flexDirection: "column",
-              gap: "8px",
+              gap: "6px",
             }}
           >
             {[
@@ -139,7 +136,7 @@ export default function Editor() {
 
       <div
         style={{
-          marginTop: "auto",
+          marginTop: "8px",
           paddingTop: "16px",
           borderTop: `1px solid ${COLORS.border}`,
           display: "flex",

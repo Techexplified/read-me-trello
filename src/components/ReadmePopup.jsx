@@ -44,13 +44,12 @@ export default function ReadmePopup() {
       style={{
         display: "flex",
         flexDirection: "column",
-        height: "100vh",
+        height: "100%", // FIXED
         color: THEME.text,
         backgroundColor: THEME.bg,
         fontFamily:
           "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
         position: "relative",
-        overflow: "hidden", // Removes the extra side scrollbar
       }}
     >
       {/* SVG Edit Icon */}
@@ -95,7 +94,7 @@ export default function ReadmePopup() {
         style={{
           flex: 1,
           overflowY: "auto",
-          padding: "32px",
+          padding: "24px 32px",
           lineHeight: "1.6",
           fontSize: "14px",
         }}
@@ -107,8 +106,6 @@ export default function ReadmePopup() {
             .markdown-body code { background: #22272b; padding: 2px 4px; borderRadius: 3px; font-family: monospace; }
             .markdown-body ul, .markdown-body ol { padding-left: 20px; }
             /* Hide scrollbar for Chrome, Safari and Opera */
-            .markdown-body::-webkit-scrollbar { display: none; }
-            .markdown-body { -ms-overflow-style: none; scrollbar-width: none; }
           `}
         </style>
         <ReactMarkdown>{content}</ReactMarkdown>
@@ -116,13 +113,11 @@ export default function ReadmePopup() {
 
       <div
         style={{
-          flexShrink: 0,
-          padding: "16px 32px",
-          backgroundColor: THEME.bg,
+          padding: "12px 24px",
           borderTop: `1px solid ${THEME.border}`,
           display: "flex",
           justifyContent: "flex-end",
-          fontSize: "13px",
+          fontSize: "12px",
           color: THEME.muted,
         }}
       >
