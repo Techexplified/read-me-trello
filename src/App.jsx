@@ -56,7 +56,7 @@ function App() {
 
             if (shouldShow) {
               await t.modal({
-                title: "Read Me",
+                title: "Board Brief",
                 url: "./index.html?view",
                 height: 500,
               });
@@ -73,10 +73,10 @@ function App() {
               dark: "https://read-me-trello.vercel.app/icon.svg",
               light: "https://read-me-trello.vercel.app/icon.svg",
             },
-            text: "Read Me",
+            text: "Board Brief",
             callback: (t) =>
               t.modal({
-                title: "Read Me",
+                title: "Board Brief",
                 url: "./index.html?view",
                 height: 500,
               }),
@@ -86,7 +86,7 @@ function App() {
 
       "show-settings": (t) =>
         t.modal({
-          title: "Read Me Configuration",
+          title: "Board Brief Configuration",
           url: "./index.html?edit",
           height: 600,
         }),

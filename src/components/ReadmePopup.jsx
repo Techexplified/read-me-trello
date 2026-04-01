@@ -57,7 +57,7 @@ export default function ReadmePopup() {
       {/* SVG Edit Icon */}
       <div
         onClick={goToEditor}
-        title="Edit Read Me"
+        title="Edit Board Brief"
         style={{
           cursor: "pointer",
           position: "absolute",

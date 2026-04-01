@@ -3,7 +3,7 @@ export default function SettingsMenu() {
 
   const openView = () => {
     t.modal({
-      title: "Board Read Me",
+      title: "Board Brief",
       url: "./index.html?view",
       height: 500,
     });
@@ -13,7 +13,7 @@ export default function SettingsMenu() {
 
   const openEditor = () => {
     t.modal({
-      title: "Read Me Configuration",
+      title: "Board Brief Configuration",
       url: "./index.html?edit",
       height: 600,
     });

@@ -92,7 +92,7 @@ export default function Editor() {
             onChange={(e) => setAutoShow(e.target.checked)}
             style={{ width: "16px", height: "16px", cursor: "pointer" }}
           />
-          Pop-up Read Me when board loads
+          Pop-up Board Brief when board loads
         </label>
 
         {autoShow && (
@@ -111,7 +111,7 @@ export default function Editor() {
               { label: "Always", value: "always" },
               { label: "Only to non-members", value: "non-members" },
               { label: "On user's first visit", value: "first" },
-              { label: "Whenever Read Me is updated", value: "updated" },
+              { label: "Whenever Board Brief is updated", value: "updated" },
             ].map((opt) => (
               <label
                 key={opt.value}
