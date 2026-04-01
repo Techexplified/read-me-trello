@@ -44,9 +44,9 @@ export default function ReadmePopup() {
       style={{
         display: "flex",
         flexDirection: "column",
-        height: "100%",
+        height: "100vh", // ← use 100vh not 100%
+        overflow: "hidden",
         color: THEME.text,
-        // backgroundColor: THEME.bg,
         fontFamily:
           "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
       }}
@@ -116,7 +116,6 @@ export default function ReadmePopup() {
         style={{
           flexShrink: 0,
           padding: "16px 32px",
-          backgroundColor: THEME.bg,
           borderTop: `1px solid ${THEME.border}`,
           display: "flex",
           justifyContent: "flex-end",
