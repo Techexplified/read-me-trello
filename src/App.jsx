@@ -70,8 +70,8 @@ function App() {
         return [
           {
             icon: {
-              dark: "https://read-me-trello.vercel.app/read2.svg",
-              light: "https://read-me-trello.vercel.app/read1.svg",
+              dark: "https://read-me-trello.vercel.app/read1.svg",
+              light: "https://read-me-trello.vercel.app/read2.svg",
             },
             text: "Read Me",
             callback: (t) =>
