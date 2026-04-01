@@ -69,6 +69,10 @@ function App() {
 
         return [
           {
+            icon: {
+              dark: "https://read-me-trello.vercel.app/read2.svg",
+              light: "https://read-me-trello.vercel.app/read1.svg",
+            },
             text: "Read Me",
             callback: (t) =>
               t.modal({
