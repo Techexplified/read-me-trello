@@ -38,6 +38,9 @@ export default function ReadmePopup() {
     setChecked(value);
     await t.set("member", "private", "seenReadme", value);
   };
+  useEffect(() => {
+    t.sizeTo(document.body);
+  });
 
   return (
     <div
