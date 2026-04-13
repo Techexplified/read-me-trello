@@ -116,7 +116,7 @@ export default function Editor() {
                   alignItems: "center",
                   gap: "8px",
                   fontSize: "13px",
-                  color: trigger === opt.value ? "white" : COLORS.textMuted,
+                  color: COLORS.textMuted,
                   cursor: "pointer",
                 }}
               >
