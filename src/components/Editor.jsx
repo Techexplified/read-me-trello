@@ -7,14 +7,14 @@ export default function Editor() {
   const t = window.TrelloPowerUp.iframe();
 
   const COLORS = {
-    bg: "#1d2125", // Container matches modal
-    inputBg: "#22272b", // Only the input is different
-    border: "#454f59",
-    text: "#b6c2cf",
-    textMuted: "#8c9bab",
-    primary: "#579dff",
-    primaryHover: "#85b8ff",
-    textareaFocus: "#388bff",
+    bg: "var(--ds-surface)",
+    inputBg: "var(--ds-surface-raised)",
+    border: "var(--ds-border)",
+    text: "var(--ds-text)",
+    textMuted: "var(--ds-text-subtle)",
+    primary: "var(--ds-background-brand-bold)",
+    primaryHover: "var(--ds-background-brand-bold-hovered)",
+    textareaFocus: "var(--ds-border-focused)",
   };
 
   useEffect(() => {
@@ -57,12 +57,12 @@ export default function Editor() {
         placeholder="Enter your board instructions here (Markdown supported)..."
         style={{
           width: "100%",
-          minHeight: "180px", // smaller + flexible
+          minHeight: "180px",
           maxHeight: "260px",
           background: COLORS.inputBg,
           border: `1px solid ${COLORS.border}`,
           borderRadius: "3px",
-          color: "white",
+          color: COLORS.text, // ✅ Theme-aware text color
           padding: "12px",
           fontSize: "14px",
           resize: "vertical",

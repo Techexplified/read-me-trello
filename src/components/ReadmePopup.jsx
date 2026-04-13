@@ -7,15 +7,15 @@ export default function ReadmePopup() {
   const t = window.TrelloPowerUp.iframe();
 
   const THEME = {
-    bg: "#1d2125", // Trello Dark Modal BG
-    text: "#b6c2cf",
-    header: "#ffffff",
-    border: "#454f59",
-    link: "#579dff",
-    muted: "#8c9bab",
-    iconHover: "#2c333a",
+    bg: "var(--ds-surface)",
+    text: "var(--ds-text)",
+    header: "var(--ds-text)",
+    border: "var(--ds-border)",
+    link: "var(--ds-link)",
+    muted: "var(--ds-text-subtle)",
+    iconHover: "var(--ds-surface-hovered)",
+    codeBg: "var(--ds-surface-raised)",
   };
-
   useEffect(() => {
     async function load() {
       const data = await t.get("board", "shared", "readme");
@@ -47,9 +47,10 @@ export default function ReadmePopup() {
       style={{
         display: "flex",
         flexDirection: "column",
-        height: "100vh", // ← use 100vh not 100%
+        height: "100vh",
         overflow: "hidden",
         color: THEME.text,
+        backgroundColor: THEME.bg, // ✅ Theme-aware background
         fontFamily:
           "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
       }}
@@ -103,14 +104,42 @@ export default function ReadmePopup() {
       >
         <style>
           {`
-            .markdown-body h1, .markdown-body h2 { color: ${THEME.header}; border-bottom: 1px solid ${THEME.border}; padding-bottom: 8px; margin-top: 24px; }
-            .markdown-body a { color: ${THEME.link}; text-decoration: none; }
-            .markdown-body code { background: #22272b; padding: 2px 4px; borderRadius: 3px; font-family: monospace; }
-            .markdown-body ul, .markdown-body ol { padding-left: 20px; }
-            /* Hide scrollbar for Chrome, Safari and Opera */
-            .markdown-body::-webkit-scrollbar { display: none; }
-            .markdown-body { -ms-overflow-style: none; scrollbar-width: none; }
-          `}
+    .markdown-body {
+      color: ${THEME.text};
+    }
+    .markdown-body h1,
+    .markdown-body h2 {
+      color: ${THEME.header};
+      border-bottom: 1px solid ${THEME.border};
+      padding-bottom: 8px;
+      margin-top: 24px;
+    }
+    .markdown-body a {
+      color: ${THEME.link};
+      text-decoration: none;
+    }
+    .markdown-body a:hover {
+      text-decoration: underline;
+    }
+    .markdown-body code {
+      background: ${THEME.codeBg};
+      padding: 2px 4px;
+      border-radius: 3px;
+      font-family: monospace;
+    }
+    .markdown-body ul,
+    .markdown-body ol {
+      padding-left: 20px;
+    }
+    /* Hide scrollbar */
+    .markdown-body::-webkit-scrollbar {
+      display: none;
+    }
+    .markdown-body {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  `}
         </style>
         <ReactMarkdown>{content}</ReactMarkdown>
       </div>
@@ -124,6 +153,7 @@ export default function ReadmePopup() {
           justifyContent: "flex-end",
           fontSize: "13px",
           color: THEME.muted,
+          backgroundColor: THEME.bg,
         }}
       >
         <label
