@@ -1,178 +1,147 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
 
-export default function Editor() {
+export default function ReadmePopup() {
   const [content, setContent] = useState("");
-  const [autoShow, setAutoShow] = useState(true);
-  const [trigger, setTrigger] = useState("always");
+  const [checked, setChecked] = useState(false);
   const t = window.TrelloPowerUp.iframe();
 
-  const COLORS = {
-    bg: "#1d2125", // Container matches modal
-    inputBg: "#22272b", // Only the input is different
-    border: "#454f59",
+  const THEME = {
+    bg: "#1d2125", // Trello Dark Modal BG
     text: "#b6c2cf",
-    textMuted: "#8c9bab",
-    primary: "#579dff",
-    primaryHover: "#85b8ff",
-    textareaFocus: "#388bff",
+    header: "#ffffff",
+    border: "#454f59",
+    link: "#579dff",
+    muted: "#8c9bab",
+    iconHover: "#2c333a",
   };
 
   useEffect(() => {
-    async function loadData() {
-      const saved = await t.get("board", "shared", "readme");
-      const settings = await t.get("board", "shared", "settings");
-      if (saved) setContent(saved);
-      if (settings) {
-        setAutoShow(settings.autoShow ?? true);
-        setTrigger(settings.trigger ?? "always");
-      }
+    async function load() {
+      const data = await t.get("board", "shared", "readme");
+      const seen = await t.get("member", "private", "seenReadme");
+      setContent(
+        data ||
+          "Welcome to the board! Click the edit icon to add instructions.",
+      );
+      setChecked(seen || false);
     }
-    loadData();
+    load();
   }, []);
 
-  const handleSave = async () => {
-    await t.set("board", "shared", "readme", content);
-    await t.set("board", "shared", "updatedAt", Date.now());
-    await t.set("board", "shared", "settings", { autoShow, trigger });
-    window.location.search = "?view";
+  const goToEditor = () => {
+    window.location.search = "?edit";
+  };
+
+  const handleCheckboxChange = async (e) => {
+    const value = e.target.checked;
+    setChecked(value);
+    await t.set("member", "private", "seenReadme", value);
   };
 
   return (
     <div
       style={{
-        padding: "20px",
-        // backgroundColor: COLORS.bg,
-        color: COLORS.text,
         display: "flex",
         flexDirection: "column",
-        gap: "16px",
-        boxSizing: "border-box",
+        height: "100vh",
+        color: THEME.text,
+        backgroundColor: THEME.bg,
         fontFamily:
           "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+        position: "relative",
+        overflow: "hidden", // Removes the extra side scrollbar
       }}
     >
-      <textarea
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-        placeholder="Enter your board instructions here (Markdown supported)..."
+      {/* SVG Edit Icon */}
+      <div
+        onClick={goToEditor}
+        title="Edit Read Me"
         style={{
-          width: "100%",
-          minHeight: "180px", // smaller + flexible
-          maxHeight: "260px",
-          background: COLORS.inputBg,
-          border: `1px solid ${COLORS.border}`,
-          borderRadius: "3px",
-          color: "white",
-          padding: "12px",
-          fontSize: "14px",
-          resize: "vertical",
-          outline: "none",
-          boxSizing: "border-box",
+          cursor: "pointer",
+          position: "absolute",
+          top: "12px",
+          right: "12px",
+          zIndex: 10,
+          padding: "8px",
+          borderRadius: "4px",
+          display: "flex",
+          transition: "background-color 0.2s",
         }}
-      />
-
-      <div style={{ marginTop: "20px", flexShrink: 0 }}>
-        <label
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "10px",
-            fontWeight: "500",
-            cursor: "pointer",
-            fontSize: "14px",
-          }}
+        onMouseOver={(e) =>
+          (e.currentTarget.style.backgroundColor = THEME.iconHover)
+        }
+        onMouseOut={(e) =>
+          (e.currentTarget.style.backgroundColor = "transparent")
+        }
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         >
-          <input
-            type="checkbox"
-            checked={autoShow}
-            onChange={(e) => setAutoShow(e.target.checked)}
-            style={{ width: "16px", height: "16px", cursor: "pointer" }}
-          />
-          Pop-up Read Me when board loads
-        </label>
+          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+        </svg>
+      </div>
 
-        {autoShow && (
-          <div
-            style={{
-              marginLeft: "24px",
-              marginTop: "8px",
-              paddingLeft: "12px",
-              borderLeft: `2px solid ${COLORS.border}`,
-              display: "flex",
-              flexDirection: "column",
-              gap: "6px",
-            }}
-          >
-            {[
-              { label: "Always", value: "always" },
-              { label: "Only to non-members", value: "non-members" },
-              { label: "On user's first visit", value: "first" },
-              { label: "Whenever Read Me is updated", value: "updated" },
-            ].map((opt) => (
-              <label
-                key={opt.value}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  fontSize: "13px",
-                  color: COLORS.textMuted,
-                  cursor: "pointer",
-                }}
-              >
-                <input
-                  type="radio"
-                  name="trigger"
-                  checked={trigger === opt.value}
-                  onChange={() => setTrigger(opt.value)}
-                  style={{ cursor: "pointer" }}
-                />
-                {opt.label}
-              </label>
-            ))}
-          </div>
-        )}
+      <div
+        className="markdown-body"
+        style={{
+          flex: 1,
+          overflowY: "auto",
+          padding: "32px",
+          lineHeight: "1.6",
+          fontSize: "14px",
+        }}
+      >
+        <style>
+          {`
+            .markdown-body h1, .markdown-body h2 { color: ${THEME.header}; border-bottom: 1px solid ${THEME.border}; padding-bottom: 8px; margin-top: 24px; }
+            .markdown-body a { color: ${THEME.link}; text-decoration: none; }
+            .markdown-body code { background: #22272b; padding: 2px 4px; borderRadius: 3px; font-family: monospace; }
+            .markdown-body ul, .markdown-body ol { padding-left: 20px; }
+            /* Hide scrollbar for Chrome, Safari and Opera */
+            .markdown-body::-webkit-scrollbar { display: none; }
+            .markdown-body { -ms-overflow-style: none; scrollbar-width: none; }
+          `}
+        </style>
+        <ReactMarkdown>{content}</ReactMarkdown>
       </div>
 
       <div
         style={{
-          marginTop: "8px",
-          paddingTop: "16px",
-          borderTop: `1px solid ${COLORS.border}`,
+          flexShrink: 0,
+          padding: "16px 32px",
+          backgroundColor: THEME.bg,
+          borderTop: `1px solid ${THEME.border}`,
           display: "flex",
           justifyContent: "flex-end",
-          gap: "12px",
+          fontSize: "13px",
+          color: THEME.muted,
         }}
       >
-        <button
-          onClick={() => (window.location.search = "?view")}
+        <label
           style={{
-            background: "transparent",
-            color: COLORS.text,
-            border: "none",
-            padding: "8px 16px",
-            borderRadius: "3px",
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
             cursor: "pointer",
-            fontSize: "14px",
           }}
         >
-          Preview
-        </button>
-        <button
-          onClick={handleSave}
-          style={{
-            backgroundColor: COLORS.primary,
-            color: "#1d2125",
-            border: "none",
-            padding: "8px 20px",
-            borderRadius: "3px",
-            cursor: "pointer",
-            fontSize: "14px",
-            fontWeight: "bold",
-          }}
-        >
-          Save
-        </button>
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={handleCheckboxChange}
+            style={{ cursor: "pointer", width: "15px", height: "15px" }}
+          />
+          Do not show me this again
+        </label>
       </div>
     </div>
   );
