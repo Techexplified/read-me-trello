@@ -102,7 +102,7 @@ const STYLES = `
   --gold-line: rgba(210,162,76,0.4);
 
   width:100%;
-  max-width:480px;
+  max-width:600px;
   border-radius:16px;
   background:
     radial-gradient(ellipse 500px 260px at 10% 0%, rgba(44,79,124,0.28), transparent 60%),
