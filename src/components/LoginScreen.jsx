@@ -1,6 +1,24 @@
 import { useState } from "react";
 import { authorizeWithTrello } from "../utils/auth";
 
+const FEATURES = [
+  {
+    title: "Dynamic board metrics",
+    description:
+      "Loads stats like completed tasks, blocked lanes, and overdue items automatically.",
+  },
+  {
+    title: "Mix, type and polish",
+    description:
+      "Click any stat or warning to insert it, then let AI format your team brief.",
+  },
+  {
+    title: "Personalized texts",
+    description:
+      "Send tailored messages to different groups, like admins and designers.",
+  },
+];
+
 export default function LoginScreen({ onAuth }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -35,6 +53,18 @@ export default function LoginScreen({ onAuth }) {
         <p className="bb-subtitle">
           Turn your Trello boards into clear, shareable briefs — in seconds.
         </p>
+
+        <div className="bb-features">
+          {FEATURES.map((feature, i) => (
+            <div className="bb-feature-item" key={feature.title}>
+              <div className="bb-feature-num">{i + 1}</div>
+              <div>
+                <p className="bb-feature-title">{feature.title}</p>
+                <p className="bb-feature-desc">{feature.description}</p>
+              </div>
+            </div>
+          ))}
+        </div>
 
         {error && (
           <div className="bb-error-banner" role="alert">
@@ -120,6 +150,7 @@ html, body, #root { margin:0; height:100%; }
     radial-gradient(ellipse 640px 460px at 100% 100%, rgba(210,162,76,0.10), transparent 55%),
     var(--bg);
   font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  overflow-y:auto;
 }
 .bb-auth *{ box-sizing:border-box; }
 
@@ -153,19 +184,59 @@ html, body, #root { margin:0; height:100%; }
 .bb-h1{
   font-family:'Source Serif 4', serif;
   font-weight:600;
-  font-size:23px;
+  font-size:22px;
   color:#FBF9F4;
-  margin:0 0 8px;
+  margin:0 0 6px;
   letter-spacing:-0.01em;
   position:relative;
 }
 .bb-subtitle{
-  margin:0 auto 22px;
-  font-size:14px;
+  margin:0 auto 20px;
+  font-size:13.5px;
   line-height:1.55;
   color:var(--muted);
-  max-width:320px;
+  max-width:300px;
   position:relative;
+}
+
+.bb-features{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  margin-bottom:20px;
+}
+.bb-feature-item{
+  display:flex;
+  gap:11px;
+  text-align:left;
+  padding:11px 13px;
+  border-radius:12px;
+  border:1px solid rgba(255,255,255,0.08);
+  background:rgba(255,255,255,0.03);
+}
+.bb-feature-num{
+  width:20px; height:20px;
+  border-radius:50%;
+  background:rgba(210,162,76,0.16);
+  border:1px solid rgba(210,162,76,0.4);
+  color:var(--gold-bright);
+  font-size:11px;
+  font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  flex-shrink:0;
+  margin-top:1px;
+}
+.bb-feature-title{
+  font-size:12.5px;
+  font-weight:600;
+  color:#F0EEE6;
+  margin:0 0 2px;
+}
+.bb-feature-desc{
+  font-size:11.5px;
+  color:rgba(230,232,240,0.5);
+  margin:0;
+  line-height:1.5;
 }
 
 .bb-error-banner{
