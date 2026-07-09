@@ -344,6 +344,73 @@
   .btn-send:disabled{ opacity:0.6; cursor:default; filter:none; box-shadow:none; }
   .btn-send svg{ width:13px; height:13px; }
 
+  /* Sign-in gate: shown until a Trello token exists in localStorage.
+     Same styling language as the draft panel so the swap doesn't feel
+     like a different app. */
+  .auth-view{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    text-align:center;
+    gap:14px;
+    padding: 52px 32px 44px;
+    position:relative;
+  }
+  .auth-mark{
+    width:52px; height:52px;
+    border-radius:14px;
+    background: linear-gradient(155deg, var(--gold-bright), var(--gold) 70%);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: 0 8px 20px -6px rgba(210,162,76,0.5), inset 0 1px 0 rgba(255,255,255,0.4);
+  }
+  .auth-mark svg{ width:26px; height:26px; }
+  .auth-title{
+    font-family:'Source Serif 4', Georgia, serif;
+    font-weight:600;
+    font-size:20px;
+    color:#FBF9F4;
+    margin:4px 0 0;
+    letter-spacing:-0.01em;
+  }
+  .auth-copy{
+    margin:0;
+    max-width:320px;
+    font-size:13px;
+    line-height:1.6;
+    color:var(--muted);
+  }
+  .btn-connect{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-top:6px;
+    padding: 11px 20px;
+    border-radius: 10px;
+    border: 1px solid rgba(210,162,76,0.5);
+    background: linear-gradient(160deg, var(--gold-bright), var(--gold));
+    color: #241705;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor:pointer;
+    transition: filter .15s ease, transform .1s ease;
+    box-shadow: 0 8px 22px -6px rgba(210,162,76,0.55);
+    font-family: inherit;
+  }
+  .btn-connect:hover{ filter: brightness(1.06); }
+  .btn-connect:active{ transform: translateY(1px); }
+  .btn-connect:disabled{ opacity:0.6; cursor:default; filter:none; }
+  .btn-connect svg{ width:14px; height:14px; }
+  .auth-status{
+    min-height:16px;
+    margin:2px 0 0;
+    font-size:11.5px;
+    color: var(--muted-soft);
+  }
+  .auth-status.error{ color:#F2A18F; }
+  .auth-status.ok{ color: var(--gold-bright); }
+
+  [hidden]{ display:none !important; }
+
   @media (max-width: 420px){
     .modal-header, .actions-row, .canvas-wrap, .modal-footer{ padding-left:16px; padding-right:16px; }
     .actions-row{ flex-direction:column; align-items:flex-start; gap:10px; }
@@ -354,6 +421,30 @@
 
 <div class="modal" id="modal">
   <div class="header-glow"></div>
+
+  <!-- Sign-in gate: shown first, before the draft panel, until a Trello
+       token is present. connector.html and auth.html share this same
+       origin's localStorage, so whichever page completed the OAuth
+       handshake, this check sees it. -->
+  <div class="auth-view" id="authView">
+    <div class="auth-mark">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M6 3.5C6 2.67157 6.67157 2 7.5 2H16.5C17.3284 2 18 2.67157 18 3.5V20.5C18 21.3284 17.3284 22 16.5 22H7.5C6.67157 22 6 21.3284 6 20.5V3.5Z" stroke="#241705" stroke-width="1.6"/>
+        <path d="M9 7H15M9 11H15M9 15H12.5" stroke="#241705" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <h1 class="auth-title">Connect BoardBrief</h1>
+    <p class="auth-copy">Sign in with your Trello account so BoardBrief can read this board and post drafts as comments.</p>
+    <button class="btn-connect" id="connectBtn">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 12L20 4L13 20L11 13L4 12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      </svg>
+      Connect to Trello
+    </button>
+    <p class="auth-status" id="authStatus"></p>
+  </div>
+
+  <div class="draft-view" id="draftView" hidden>
 
   <div class="modal-header">
     <div class="brand">
@@ -368,7 +459,11 @@
         <p id="subtitle">Draft this cycle's board update</p>
       </div>
     </div>
-    
+    <button class="close-btn" id="closeBtn" aria-label="Close" title="Close">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M6 6L18 18M6 18L18 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </button>
   </div>
 
   <div class="actions-row">
@@ -419,6 +514,8 @@
     </button>
   </div>
 
+  </div><!-- /#draftView -->
+
 </div>
 
 <script>
@@ -443,6 +540,10 @@
   var listId = params.get("listId");
 
   var els = {
+    authView: document.getElementById("authView"),
+    draftView: document.getElementById("draftView"),
+    connect: document.getElementById("connectBtn"),
+    authStatus: document.getElementById("authStatus"),
     subtitle: document.getElementById("subtitle"),
     close: document.getElementById("closeBtn"),
     insert: document.getElementById("insertBtn"),
@@ -453,6 +554,107 @@
     send: document.getElementById("sendBtn"),
     status: document.getElementById("statusText"),
   };
+
+  // ── Auth gate ────────────────────────────────────────────────────────
+  // Same origin as connector.html and auth.html, so localStorage here
+  // already reflects whatever those pages have stored. We just read it
+  // and decide which view to render — no messaging needed for that part.
+  function getStoredToken() {
+    try { return localStorage.getItem("boardbrief_trello_token"); }
+    catch (e) { return null; }
+  }
+
+  function setAuthStatus(message, kind) {
+    if (!els.authStatus) return;
+    els.authStatus.textContent = message || "";
+    els.authStatus.className = "auth-status" + (kind ? " " + kind : "");
+    reportSize();
+  }
+
+  function authorizeUrl() {
+    return "https://trello.com/1/authorize"
+      + "?expiration=never"
+      + "&name=" + encodeURIComponent("BoardBrief")
+      + "&scope=" + encodeURIComponent("read,write")
+      + "&response_type=token"
+      + "&key=" + encodeURIComponent(TRELLO_API_KEY)
+      + "&return_url=" + encodeURIComponent(BASE_URL + "/auth.html")
+      + "&callback_method=fragment";
+  }
+
+  // Opens the Trello authorize page in a real popup window (it can't be
+  // framed) and resolves once auth.html captures the token from the
+  // redirect and posts it back to us.
+  function requestAuthorization() {
+    return new Promise(function (resolve, reject) {
+      var popup = window.open(
+        authorizeUrl(),
+        "boardbrief-auth",
+        "width=520,height=680,menubar=no,toolbar=no,status=no"
+      );
+
+      if (!popup) {
+        reject(new Error("Popup blocked — allow popups for Trello, then try again."));
+        return;
+      }
+
+      var settled = false;
+
+      function onMessage(event) {
+        var data;
+        try { data = JSON.parse(event.data); } catch (e) { return; }
+        if (!data || !data.token) return;
+        settled = true;
+        window.removeEventListener("message", onMessage);
+        clearInterval(watchClosed);
+        try { localStorage.setItem("boardbrief_trello_token", data.token); } catch (e) {}
+        resolve(data.token);
+      }
+      window.addEventListener("message", onMessage);
+
+      // If the user closes the popup without finishing, stop waiting
+      // instead of hanging forever.
+      var watchClosed = setInterval(function () {
+        if (popup.closed && !settled) {
+          clearInterval(watchClosed);
+          window.removeEventListener("message", onMessage);
+          reject(new Error("Authorization was cancelled."));
+        }
+      }, 500);
+    });
+  }
+
+  function showDraftView() {
+    els.authView.hidden = true;
+    els.draftView.hidden = false;
+    updateWordCount();
+    loadDraft();
+    reportSize();
+  }
+
+  function showAuthView() {
+    els.draftView.hidden = true;
+    els.authView.hidden = false;
+    reportSize();
+  }
+
+  if (els.connect) {
+    els.connect.addEventListener("click", function () {
+      els.connect.disabled = true;
+      setAuthStatus("Waiting for Trello…");
+      requestAuthorization()
+        .then(function () {
+          setAuthStatus("Connected.", "ok");
+          showDraftView();
+        })
+        .catch(function (err) {
+          setAuthStatus(err && err.message ? err.message : "Couldn't connect to Trello.", "error");
+        })
+        .finally(function () {
+          els.connect.disabled = false;
+        });
+    });
+  }
 
   // ── Iframe sizing: this is what makes the panel "fit Trello's iframe
   // perfectly". Trello does not auto-fit an iframe to its content; the
@@ -669,9 +871,11 @@
     els.subtitle.textContent = "Draft an update for this list";
   }
 
-  updateWordCount();
-  loadDraft();
-  reportSize();
+  if (getStoredToken()) {
+    showDraftView();
+  } else {
+    showAuthView();
+  }
 })();
 </script>
 </body>
