@@ -1,0 +1,78 @@
+import { t, mode, listId, TRELLO_API_KEY } from "../trello";
+import { getStoredToken } from "./auth";
+
+const draftKey = () => "draft:" + (listId ? "list:" + listId : "board");
+
+// Pull live counts from the board/list this Power-Up is attached to and return
+// a markdown metrics block ready to drop into the draft.
+export async function fetchBoardInsights() {
+  if (!t) {
+    return "### Board insights\n- Open cards: **12**\n- Cards with a due date: **4**\n\n";
+  }
+
+  const [board, list, cards] = await Promise.all([
+    t.board("name"),
+    t.list("all"),
+    t.cards("all"),
+  ]);
+
+  const open = (cards || []).filter((c) => !c.closed);
+  const due = open.filter((c) => !!c.due).length;
+
+  return (
+    "### Board insights — " + board.name + "\n" +
+    "- List: **" + list.name + "**\n" +
+    "- Open cards: **" + open.length + "**\n" +
+    "- Cards with a due date: **" + due + "**\n\n"
+  );
+}
+
+export async function saveDraft(text) {
+  if (!t) return "local";
+  await t.set("member", "private", draftKey(), text);
+  return "trello";
+}
+
+export async function loadDraft() {
+  if (!t) return null;
+  try {
+    return await t.get("member", "private", draftKey());
+  } catch {
+    return null;
+  }
+}
+
+// board/list modes have no single "current card", so post to the first open
+// card in scope; card mode posts to the open card itself.
+async function resolveTargetCardId() {
+  if (mode === "card") {
+    const c = await t.card("id");
+    return c.id;
+  }
+  const cards = await t.cards("id", "closed");
+  const open = (cards || []).filter((c) => !c.closed);
+  return open.length ? open[0].id : null;
+}
+
+async function postComment(cardId, text) {
+  const token = getStoredToken();
+  if (!token) throw new Error("Not authorized yet — sign in with Trello first");
+
+  const url =
+    "https://api.trello.com/1/cards/" + cardId + "/actions/comments" +
+    "?text=" + encodeURIComponent(text) +
+    "&token=" + encodeURIComponent(token) +
+    "&key=" + encodeURIComponent(TRELLO_API_KEY);
+
+  const res = await fetch(url, { method: "POST" });
+  if (!res.ok) throw new Error("Trello API returned " + res.status);
+  return res.json();
+}
+
+export async function sendToBoard(text) {
+  if (!t) return "preview";
+  const cardId = await resolveTargetCardId();
+  if (!cardId) throw new Error("No card available to post to");
+  await postComment(cardId, text);
+  return "sent";
+}

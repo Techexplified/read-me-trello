@@ -1,38 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import LoginScreen from "./components/LoginScreen";
 import BoardbriefPanel from "./components/BoardbriefPanel";
+import { t, reportSize } from "./trello";
 import { getStoredToken, storeToken, clearToken } from "./utils/auth";
-
-// Trello iframe context (set up by power-up.min.js loaded in index.html).
-// Returns the live context inside a Trello iframe, or null when standalone.
-const trelloT = (() => {
-  try {
-    return window.TrelloPowerUp?.iframe?.() ?? null;
-  } catch {
-    return null;
-  }
-})();
 
 export default function App() {
   const [token, setToken] = useState(() => getStoredToken());
   const rootRef = useRef(null);
 
-  // Keep the Trello iframe sized to whatever we're actually rendering.
-  // Content height changes with auth state, and later with textarea resizing,
-  // save-draft toasts, etc. — so we watch the rendered element rather than
-  // sizing once. We measure #root's own child, not document.body — body can
-  // report a stale/larger height for a frame while fonts/layout settle.
+  // Keep the Trello iframe sized to whatever we're actually rendering. Content
+  // height changes with auth state and with textarea/status changes, so we
+  // observe the rendered element rather than sizing once.
   useEffect(() => {
-    if (!trelloT || !rootRef.current) return;
+    if (!t || !rootRef.current) return;
     const el = rootRef.current;
 
-    const resize = () => trelloT.sizeTo(el).catch(() => {});
-    resize();
-    // One more pass after the browser's had a chance to finish layout/fonts —
-    // this is what closes the gap you see between the panel and the modal edge.
-    const settle = requestAnimationFrame(resize);
+    reportSize(el);
+    // One more pass after layout/fonts settle — closes the gap between the
+    // panel and the modal edge.
+    const settle = requestAnimationFrame(() => reportSize(el));
 
-    const observer = new ResizeObserver(resize);
+    const observer = new ResizeObserver(() => reportSize(el));
     observer.observe(el);
 
     return () => {
@@ -41,50 +29,36 @@ export default function App() {
     };
   }, [token]);
 
-  // ── Auth gate ──────────────────────────────────────────────────────────────
-  if (!token) {
-    return (
-      <div ref={rootRef}>
-        <LoginScreen
-          onAuth={async (t) => {
-            storeToken(t);
-            setToken(t);
-            // Keep the Power-Up's authorization status in sync.
-            if (trelloT) {
-              try {
-                await trelloT.set("member", "private", "token", t);
-              } catch { /* ignore */ }
-            }
-          }}
-        />
-      </div>
-    );
-  }
+  const handleAuth = async (newToken) => {
+    storeToken(newToken);
+    setToken(newToken);
+    // Mirror the token into Trello's per-member private storage so the
+    // Power-Up's authorization-status capability stays in sync.
+    if (t) {
+      try {
+        await t.set("member", "private", "token", newToken);
+      } catch { /* ignore */ }
+    }
+  };
 
-  // Authenticated — build your app here.
-  const signOut = async () => {
+  const handleSignOut = async () => {
     clearToken();
     setToken(null);
-    if (trelloT) {
+    if (t) {
       try {
-        await trelloT.set("member", "private", "token", null);
+        await t.set("member", "private", "token", null);
       } catch { /* ignore */ }
     }
   };
 
   return (
-    <div ref={rootRef}>
-      <BoardbriefPanel
-        onSignOut={signOut}
-        onSaveDraft={(draft) => {
-          // TODO: persist the draft (e.g. Trello card/board plugin storage).
-          console.log("Saved draft:", draft);
-        }}
-        onSend={async (draft) => {
-          // TODO: wire this up to the backend endpoint that posts to the board.
-          console.log("Sending to board:", draft);
-        }}
-      />
+    <div className="modal" ref={rootRef}>
+      <div className="header-glow" />
+      {token ? (
+        <BoardbriefPanel onSignOut={handleSignOut} />
+      ) : (
+        <LoginScreen onAuth={handleAuth} />
+      )}
     </div>
   );
 }

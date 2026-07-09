@@ -1,101 +1,81 @@
-export const TRELLO_API_KEY = import.meta.env.VITE_TRELLO_API_KEY;
-
-// ✅ Hardcoded — window.location.origin is unreliable inside Trello iframes.
-// Update this to your deployed auth.html URL (e.g. your Vercel domain).
-export const AUTH_CALLBACK_URL =
-  "https://boardbrief-powerup.vercel.app/auth.html";
-
-export const TRELLO_AUTH_URL = () =>
-  `https://trello.com/1/authorize?` +
-  `expiration=never` +
-  `&name=BoardBrief` +
-  `&scope=read,write` +
-  `&response_type=token` +
-  `&key=${TRELLO_API_KEY}` +
-  `&return_url=${encodeURIComponent(AUTH_CALLBACK_URL)}` +
-  `&callback_method=fragment`;
+import { BASE_URL, TRELLO_API_KEY } from "../trello";
 
 const TOKEN_KEY = "boardbrief_trello_token";
 
-export const getStoredToken = () => localStorage.getItem(TOKEN_KEY);
-export const storeToken = (token) => localStorage.setItem(TOKEN_KEY, token);
-export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+export const getStoredToken = () => {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+};
 
+export const storeToken = (token) => {
+  try {
+    localStorage.setItem(TOKEN_KEY, token);
+  } catch { /* ignore */ }
+};
+
+export const clearToken = () => {
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+  } catch { /* ignore */ }
+};
+
+function authorizeUrl() {
+  return (
+    "https://trello.com/1/authorize" +
+    "?expiration=never" +
+    "&name=" + encodeURIComponent("BoardBrief") +
+    "&scope=" + encodeURIComponent("read,write") +
+    "&response_type=token" +
+    "&key=" + encodeURIComponent(TRELLO_API_KEY) +
+    "&return_url=" + encodeURIComponent(BASE_URL + "/auth.html") +
+    "&callback_method=fragment"
+  );
+}
+
+// Opens the Trello authorize page in a real popup (it can't be framed) and
+// resolves once auth.html captures the token from the redirect fragment and
+// postMessages it back. Rejects if the popup is blocked or closed early.
 export function authorizeWithTrello() {
   return new Promise((resolve, reject) => {
-    const width = 500, height = 600;
-    const left = window.screenX + (window.outerWidth - width) / 2;
-    const top = window.screenY + (window.outerHeight - height) / 2;
-
     const popup = window.open(
-      TRELLO_AUTH_URL(),
-      "TrelloAuth",
-      `width=${width},height=${height},left=${left},top=${top},toolbar=no,menubar=no`
+      authorizeUrl(),
+      "boardbrief-auth",
+      "width=520,height=680,menubar=no,toolbar=no,status=no"
     );
 
     if (!popup) {
-      reject(new Error("Popup blocked. Please allow popups."));
+      reject(new Error("Popup blocked — allow popups for Trello, then try again."));
       return;
     }
 
-    // ✅ Listen for token via postMessage (from auth.html)
-    const handler = (event) => {
-      if (!event.data) return;
+    let settled = false;
+
+    const onMessage = (event) => {
+      let data;
       try {
-        const data =
-          typeof event.data === "string"
-            ? JSON.parse(event.data)
-            : event.data;
-
-        if (data && data.token) {
-          window.removeEventListener("message", handler);
-          clearInterval(pollTimer);
-          clearInterval(checkUrlForToken);
-
-          storeToken(data.token);
-          resolve(data.token);
-        }
-      } catch { /* ignore malformed messages */ }
-    };
-
-    window.addEventListener("message", handler);
-
-    // ✅ Fallback: read token directly from popup URL
-    const checkUrlForToken = setInterval(() => {
-      try {
-        if (popup.location.href.includes("#token=")) {
-          const hash = popup.location.hash;
-          const token = new URLSearchParams(
-            hash.replace("#", "")
-          ).get("token");
-
-          if (token) {
-            clearInterval(checkUrlForToken);
-            clearInterval(pollTimer);
-
-            storeToken(token);
-            popup.close();
-            resolve(token);
-          }
-        }
+        data = JSON.parse(event.data);
       } catch {
-        // Ignore cross-origin errors while the popup is on trello.com
+        return;
       }
-    }, 500);
+      if (!data || !data.token) return;
 
-    // ✅ Check if popup closed
-    const pollTimer = setInterval(() => {
-      if (popup.closed) {
-        clearInterval(pollTimer);
-        clearInterval(checkUrlForToken);
-        window.removeEventListener("message", handler);
+      settled = true;
+      window.removeEventListener("message", onMessage);
+      clearInterval(watchClosed);
+      storeToken(data.token);
+      resolve(data.token);
+    };
+    window.addEventListener("message", onMessage);
 
-        const stored = localStorage.getItem(TOKEN_KEY);
-        if (stored) {
-          resolve(stored);
-        } else {
-          reject(new Error("Authorization cancelled."));
-        }
+    // Stop waiting if the user closes the popup without finishing.
+    const watchClosed = setInterval(() => {
+      if (popup.closed && !settled) {
+        clearInterval(watchClosed);
+        window.removeEventListener("message", onMessage);
+        reject(new Error("Authorization was cancelled."));
       }
     }, 500);
   });
