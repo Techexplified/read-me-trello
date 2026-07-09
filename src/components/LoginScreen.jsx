@@ -97,33 +97,13 @@ export default function LoginScreen({ onAuth }) {
             </>
           )}
         </button>
-
-        <div className="bb-scope-list">
-          <div className="bb-scope-item">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M5 13L9.5 17.5L19 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Read your boards, lists, and cards
-          </div>
-          <div className="bb-scope-item">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M5 13L9.5 17.5L19 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Write briefs back to your workspace
-          </div>
-        </div>
-
-        <p className="bb-fine-print">
-          By signing in you grant Boardbrief read &amp; write access to your Trello
-          boards. Revoke access anytime in Trello settings.
-        </p>
       </div>
     </div>
   );
 }
 
 const STYLES = `
-html, body, #root { margin:0; height:100%; }
+html, body, #root { margin:0; height:auto; overflow:hidden; }
 
 .bb-auth{
   --ink:#0A1526;
@@ -139,18 +119,18 @@ html, body, #root { margin:0; height:100%; }
   --trello-blue:#2870D8;
   --trello-blue-hi:#3D82ED;
 
-  min-height:100vh;
   display:flex;
   align-items:center;
   justify-content:center;
-  padding:26px 22px;
+  padding:24px 22px;
   background:
     repeating-linear-gradient(115deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 3px),
     radial-gradient(ellipse 900px 460px at 15% 0%, rgba(44,79,124,0.35), transparent 60%),
     radial-gradient(ellipse 640px 460px at 100% 100%, rgba(210,162,76,0.10), transparent 55%),
     var(--bg);
   font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  overflow-y:auto;
+  overflow:hidden;
+  box-sizing:border-box;
 }
 .bb-auth *{ box-sizing:border-box; }
 
@@ -288,29 +268,4 @@ html, body, #root { margin:0; height:100%; }
 }
 @keyframes bb-spin{ to{ transform:rotate(360deg); } }
 
-.bb-scope-list{
-  display:flex;
-  flex-direction:column;
-  gap:9px;
-  text-align:left;
-  margin:18px 0 0;
-  padding-top:16px;
-  border-top:1px solid var(--line);
-}
-.bb-scope-item{
-  display:flex;
-  align-items:flex-start;
-  gap:10px;
-  font-size:12.5px;
-  color:var(--muted);
-}
-.bb-scope-item svg{ width:15px; height:15px; flex-shrink:0; margin-top:1px; color:var(--gold-bright); }
-
-.bb-fine-print{
-  margin:16px auto 0;
-  font-size:11.5px;
-  line-height:1.5;
-  color:var(--muted-soft);
-  max-width:300px;
-}
 `;
