@@ -1,0 +1,119 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>BoardBrief – Connector</title>
+    <!--
+      power-up.min.js MUST be the first script loaded.
+      It synchronously defines window.TrelloPowerUp and runs
+      TrelloPowerUp.initialize(), which sets up the iframe handshake
+      that App.jsx's module-level trelloT = TrelloPowerUp.iframe()
+      depends on. Do not defer or async this script.
+    -->
+    <script src="https://p.trellocdn.com/power-up.min.js"></script>
+  </head>
+  <body>
+    <script>
+      var BASE_URL = window.location.origin;
+
+      // ⚠️ Replace with your own Trello Power-Up API key.
+      // This must match VITE_TRELLO_API_KEY used by the React app.
+      var KEY = "YOUR_TRELLO_API_KEY";
+
+      TrelloPowerUp.initialize(
+        {
+          // ── Board-level button ────────────────────────────────────────────
+          "board-buttons": function (t) {
+            return [
+              {
+                text: "BoardBrief",
+                icon: {
+                  dark: BASE_URL + "/logo.svg",
+                  light: BASE_URL + "/logo.svg",
+                },
+                callback: function (t) {
+                  return t.modal({
+                    title: "BoardBrief",
+                    url: BASE_URL + "/index.html?mode=board",
+                    fullscreen: false,
+                    height: 600,
+                  });
+                },
+              },
+            ];
+          },
+
+          // ── List-level action ─────────────────────────────────────────────
+          "list-actions": function (t) {
+            return [
+              {
+                text: "BoardBrief",
+                callback: function (t) {
+                  return t.list("id").then(function (list) {
+                    return t.modal({
+                      title: "BoardBrief",
+                      url: BASE_URL + "/index.html?mode=list&listId=" + list.id,
+                      fullscreen: false,
+                      height: 600,
+                    });
+                  });
+                },
+              },
+            ];
+          },
+
+          // ── Card back section ─────────────────────────────────────────────
+          // t.signUrl() signs the iframe URL so the child page's
+          // TrelloPowerUp.iframe() call can complete the handshake.
+          // Without signing, iframe() throws "Client must be initialized".
+          "card-back-section": function (t) {
+            return {
+              title: "BoardBrief",
+              icon: BASE_URL + "/logo.svg",
+              content: {
+                type: "iframe",
+                url: t.signUrl(BASE_URL + "/index.html?view=card"),
+                height: 70,
+              },
+            };
+          },
+
+          // ── First-run onboarding ──────────────────────────────────────────
+          "on-enable": function (t) {
+            return t.modal({
+              title: "Welcome to BoardBrief 👋",
+              url: BASE_URL + "/index.html?mode=onboarding",
+              fullscreen: false,
+              height: 500,
+            });
+          },
+
+          // ── Auth / token management ───────────────────────────────────────
+          "remove-data": function (t) {
+            return t.set("member", "private", "token", null).then(function () {
+              localStorage.removeItem("boardbrief_trello_token");
+            });
+          },
+
+          "authorization-status": function (t) {
+            var token = localStorage.getItem("boardbrief_trello_token");
+            return { authorized: !!token };
+          },
+
+          "show-authorization": function (t) {
+            return t.modal({
+              title: "Connect BoardBrief",
+              url: BASE_URL + "/index.html?mode=auth",
+              fullscreen: false,
+              height: 500,
+            });
+          },
+        },
+        {
+          appKey: KEY,
+          appName: "BoardBrief",
+        },
+      );
+    </script>
+  </body>
+</html>
