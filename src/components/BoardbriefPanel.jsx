@@ -119,9 +119,9 @@ export default function BoardbriefPanel({ onSignOut, onSaveDraft, onSend }) {
               placeholder="Start typing, or insert a metric block from the left panel to drop it in instantly."
             />
             <div className="bbp-canvas-footer-hint">
-              <span className="bbp-hint-text">
+              {/* <span className="bbp-hint-text">
                 Use <kbd>**bold**</kbd> and <kbd>-</kbd> for lists
-              </span>
+              </span> */}
               <span className="bbp-word-count">{wordCount} word{wordCount === 1 ? "" : "s"}</span>
             </div>
           </div>
@@ -168,15 +168,12 @@ html, body, #root { margin:0; height:auto; }
   --focus: rgba(210,162,76,0.30);
 
   display:flex;
-  align-items:center;
+  align-items:flex-start;
   justify-content:center;
-  min-height:100vh;
-  background:
-    radial-gradient(ellipse 900px 500px at 15% 0%, rgba(44,79,124,0.35), transparent 60%),
-    radial-gradient(ellipse 700px 500px at 100% 100%, rgba(210,162,76,0.10), transparent 55%),
-    var(--bg);
+  width:100%;
+  background: var(--bg);
   font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  padding: 40px 16px;
+  padding: 20px 16px;
   box-sizing:border-box;
 }
 .bbp-wrap *{ box-sizing:border-box; }

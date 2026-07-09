@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import LoginScreen from "./components/LoginScreen";
 import BoardbriefPanel from "./components/BoardbriefPanel";
 import { getStoredToken, storeToken, clearToken } from "./utils/auth";
@@ -15,6 +15,21 @@ const trelloT = (() => {
 
 export default function App() {
   const [token, setToken] = useState(() => getStoredToken());
+
+  // Keep the Trello iframe sized to whatever we're actually rendering.
+  // Content height changes with auth state, and later with textarea resizing,
+  // save-draft toasts, etc. — so we watch the whole body rather than sizing once.
+  useEffect(() => {
+    if (!trelloT) return;
+
+    const resize = () => trelloT.sizeTo(document.body).catch(() => {});
+    resize();
+
+    const observer = new ResizeObserver(resize);
+    observer.observe(document.body);
+
+    return () => observer.disconnect();
+  }, [token]);
 
   // ── Auth gate ──────────────────────────────────────────────────────────────
   if (!token) {
