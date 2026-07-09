@@ -1,447 +1,331 @@
-import { useMemo, useRef, useState } from "react";
+import { useState } from "react";
 
-const INSIGHTS_PLACEHOLDER =
-  "**Board insights**\n- 12 cards completed this cycle\n- 3 cards blocked, awaiting review\n- 2 items overdue on the Design list\n";
+export default function DraftPanel({ onClose, onInsertInsights, onDelete, onSaveDraft, onSendToBoard }) {
+  const [draftText, setDraftText] = useState("");
 
-function countWords(text) {
-  const trimmed = text.trim();
-  if (!trimmed) return 0;
-  return trimmed.split(/\s+/).length;
-}
-
-export default function BoardbriefPanel({ onSignOut, onSaveDraft, onSend }) {
-  const [draft, setDraft] = useState("");
-  const [savedFlash, setSavedFlash] = useState(false);
-  const [sending, setSending] = useState(false);
-  const textareaRef = useRef(null);
-
-  const wordCount = useMemo(() => countWords(draft), [draft]);
-
-  const insertInsights = () => {
-    setDraft((prev) => (prev ? `${prev.trim()}\n\n${INSIGHTS_PLACEHOLDER}` : INSIGHTS_PLACEHOLDER));
-    requestAnimationFrame(() => textareaRef.current?.focus());
-  };
-
-  const clearCanvas = () => {
-    if (!draft.trim() || window.confirm("Clear the draft canvas? This can't be undone.")) {
-      setDraft("");
-      textareaRef.current?.focus();
-    }
-  };
-
-  const handleSaveDraft = () => {
-    onSaveDraft?.(draft);
-    setSavedFlash(true);
-    setTimeout(() => setSavedFlash(false), 1600);
-  };
-
-  const handleSend = async () => {
-    if (!draft.trim() || sending) return;
-    setSending(true);
-    try {
-      await onSend?.(draft);
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const handleSignOut = () => {
-    if (window.confirm("Sign out of Boardbrief?")) {
-      onSignOut?.();
-    }
-  };
+  const wordCount = draftText.trim().length === 0 ? 0 : draftText.trim().split(/\s+/).length;
 
   return (
-    <div className="bbp-wrap">
+    <div className="bb-panel">
       <style>{STYLES}</style>
 
-      <div className="bbp-modal">
-        <div className="bbp-header-glow" />
-
-        <div className="bbp-header">
-          <div className="bbp-brand">
-            <div className="bbp-brand-mark">
-              <svg viewBox="0 0 24 24" fill="none">
-                <path d="M6 3.5C6 2.67157 6.67157 2 7.5 2H16.5C17.3284 2 18 2.67157 18 3.5V20.5C18 21.3284 17.3284 22 16.5 22H7.5C6.67157 22 6 21.3284 6 20.5V3.5Z" stroke="#241705" strokeWidth="1.6" />
-                <path d="M9 7H15M9 11H15M9 15H12.5" stroke="#241705" strokeWidth="1.6" strokeLinecap="round" />
-              </svg>
-            </div>
-            <div className="bbp-brand-text">
-              <h1>Boardbrief</h1>
-              <p>Draft this cycle's board update</p>
-            </div>
-          </div>
-          <button className="bbp-close-btn" aria-label="Sign out" title="Sign out" onClick={handleSignOut}>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
-              <path d="M6 6L18 18M18 6L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <div className="bb-panel-header">
+        <div className="bb-panel-header-left">
+          <div className="bb-panel-icon">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M6 3.5C6 2.67157 6.67157 2 7.5 2H16.5C17.3284 2 18 2.67157 18 3.5V20.5C18 21.3284 17.3284 22 16.5 22H7.5C6.67157 22 6 21.3284 6 20.5V3.5Z" stroke="#241705" strokeWidth="1.6" />
+              <path d="M9 7H15M9 11H15M9 15H12.5" stroke="#241705" strokeWidth="1.6" strokeLinecap="round" />
             </svg>
-          </button>
+          </div>
+          <div>
+            <p className="bb-panel-title">Boardbrief</p>
+            <p className="bb-panel-subtitle">Draft this cycle&apos;s board update</p>
+          </div>
         </div>
+        <button className="bb-panel-close" onClick={onClose} aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M6 6L18 18M18 6L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
 
-        <div className="bbp-actions-row">
-          <span className="bbp-actions-label">Quick actions</span>
-          <div className="bbp-actions-buttons">
-            <button className="bbp-btn-insert" onClick={insertInsights}>
+      <div className="bb-panel-body">
+        <div className="bb-quick-actions-row">
+          <span className="bb-quick-actions-label">Quick actions</span>
+          <div className="bb-quick-actions-buttons">
+            <button className="bb-btn-insert" onClick={onInsertInsights}>
               <svg viewBox="0 0 24 24" fill="none">
                 <path d="M12 5V19M5 12H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
               Insert board insights
             </button>
-            <button
-              className="bbp-btn-icon-danger"
-              aria-label="Clear canvas"
-              title="Clear canvas"
-              onClick={clearCanvas}
-            >
+            <button className="bb-btn-icon-only" onClick={onDelete} aria-label="Delete draft">
               <svg viewBox="0 0 24 24" fill="none">
-                <path d="M4 7H20M9 7V4.5C9 3.67 9.67 3 10.5 3H13.5C14.33 3 15 3.67 15 4.5V7M18.5 7L17.8 18.5C17.75 19.3 17.07 20 16.26 20H7.74C6.93 20 6.25 19.3 6.2 18.5L5.5 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M4 7H20M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m2 0v13a1 1 0 01-1 1H8a1 1 0 01-1-1V7h10z" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>
           </div>
         </div>
 
-        <div className="bbp-canvas-wrap">
-          <div className="bbp-canvas-label-row">
-            <span className="bbp-canvas-label">Draft canvas</span>
-            <span className="bbp-md-badge">
-              <svg viewBox="0 0 24 24" fill="none">
-                <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" />
-                <path d="M6.5 15V9L9.5 12.5L12.5 9V15M15.5 9V15L18 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Markdown enabled
-            </span>
-          </div>
-          <div className="bbp-canvas-box">
-            <textarea
-              ref={textareaRef}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Start typing, or insert a metric block from the left panel to drop it in instantly."
-            />
-            <div className="bbp-canvas-footer-hint">
-              {/* <span className="bbp-hint-text">
-                Use <kbd>**bold**</kbd> and <kbd>-</kbd> for lists
-              </span> */}
-              <span className="bbp-word-count">{wordCount} word{wordCount === 1 ? "" : "s"}</span>
-            </div>
-          </div>
+        <div className="bb-canvas-header">
+          <span className="bb-canvas-label">Draft canvas</span>
+          <span className="bb-markdown-badge">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.6" />
+              <path d="M6 15V9l3 3 3-3v6M15 9v6M13.5 13.5L15 15l1.5-1.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Markdown enabled
+          </span>
         </div>
 
-        <div className="bbp-footer">
-          <button className="bbp-btn-secondary" onClick={handleSaveDraft}>
-            {savedFlash ? "Saved ✓" : "Save as draft"}
-          </button>
-          <button className="bbp-btn-send" onClick={handleSend} disabled={!draft.trim() || sending}>
-            {sending ? (
-              <span className="bbp-spinner" />
-            ) : (
-              <svg viewBox="0 0 24 24" fill="none">
-                <path d="M4 12L20 4L13 20L11 13L4 12Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-              </svg>
-            )}
-            {sending ? "Sending…" : "Send to board"}
-          </button>
+        <textarea
+          className="bb-textarea"
+          placeholder="Start typing, or insert a metric block from the left panel to drop it in instantly."
+          value={draftText}
+          onChange={(e) => setDraftText(e.target.value)}
+        />
+
+        <div className="bb-canvas-footer">
+          <span className="bb-hint">
+            Use <code className="bb-code">**bold**</code> and <span className="bb-dash">-</span> for lists
+          </span>
+          <span className="bb-word-count">{wordCount} words</span>
         </div>
+      </div>
+
+      <div className="bb-panel-footer">
+        <button className="bb-btn-secondary" onClick={() => onSaveDraft && onSaveDraft(draftText)}>
+          Save as draft
+        </button>
+        <button className="bb-btn-primary" onClick={() => onSendToBoard && onSendToBoard(draftText)}>
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M4 12L20 4L13 20L11 13L4 12Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+          </svg>
+          Send to board
+        </button>
       </div>
     </div>
   );
 }
 
 const STYLES = `
-html, body, #root { margin:0; height:auto; }
-
-.bbp-wrap{
+.bb-panel{
   --ink:#0A1526;
-  --navy-900:#0D1B30;
-  --navy-800:#132A4A;
-  --paper:#F7F5EF;
   --bg:#080E1A;
+  --panel-bg:#0B1424;
   --line: rgba(255,255,255,0.09);
-  --line-strong: rgba(255,255,255,0.16);
   --muted: rgba(230,232,240,0.56);
   --muted-soft: rgba(230,232,240,0.38);
   --gold:#D2A24C;
   --gold-bright:#E8BE6E;
-  --gold-dim: rgba(210,162,76,0.16);
-  --brick:#C96B4F;
-  --brick-dim: rgba(201,107,79,0.16);
-  --focus: rgba(210,162,76,0.30);
+  --gold-bg: rgba(210,162,76,0.14);
+  --gold-line: rgba(210,162,76,0.4);
 
-  display:flex;
-  align-items:flex-start;
-  justify-content:center;
   width:100%;
-  background: var(--bg);
-  font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  padding: 20px 16px;
-  box-sizing:border-box;
-}
-.bbp-wrap *{ box-sizing:border-box; }
-
-.bbp-modal{
-  width: 100%;
-  max-width: 640px;
+  max-width:480px;
+  border-radius:16px;
   background:
-    linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0) 12%),
-    linear-gradient(155deg, var(--navy-800) 0%, var(--navy-900) 55%, var(--ink) 100%);
-  border-radius: 22px;
-  border: 1px solid var(--line-strong);
-  box-shadow:
-    0 40px 80px -24px rgba(0,0,0,0.65),
-    0 8px 24px -8px rgba(0,0,0,0.5),
-    inset 0 1px 0 rgba(255,255,255,0.06);
-  overflow: hidden;
-  position: relative;
+    radial-gradient(ellipse 500px 260px at 10% 0%, rgba(44,79,124,0.28), transparent 60%),
+    var(--panel-bg);
+  border:1px solid var(--line);
+  box-shadow:0 24px 60px -20px rgba(0,0,0,0.6);
+  font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  overflow:hidden;
 }
+.bb-panel *{ box-sizing:border-box; }
 
-.bbp-header-glow{
-  position:absolute;
-  top:-40px; left:40px;
-  width:220px; height:120px;
-  background: radial-gradient(ellipse, rgba(210,162,76,0.18), transparent 70%);
-  pointer-events:none;
-}
-
-.bbp-header{
+.bb-panel-header{
   display:flex;
   align-items:flex-start;
   justify-content:space-between;
-  padding: 26px 30px 20px;
-  border-bottom: 1px solid var(--line);
-  position:relative;
+  padding:20px 22px 18px;
+  border-bottom:1px solid var(--line);
 }
-
-.bbp-brand{ display:flex; align-items:center; gap:14px; position:relative; }
-
-.bbp-brand-mark{
-  width:42px; height:42px;
+.bb-panel-header-left{
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.bb-panel-icon{
+  width:40px; height:40px;
   border-radius:12px;
-  background: linear-gradient(155deg, var(--gold-bright), var(--gold) 70%);
+  background:linear-gradient(155deg, var(--gold-bright), var(--gold) 70%);
   display:flex; align-items:center; justify-content:center;
   flex-shrink:0;
-  box-shadow: 0 6px 16px -4px rgba(210,162,76,0.45), inset 0 1px 0 rgba(255,255,255,0.4);
+  box-shadow:0 8px 20px -6px rgba(210,162,76,0.5), inset 0 1px 0 rgba(255,255,255,0.4);
 }
-.bbp-brand-mark svg{ width:20px; height:20px; }
-
-.bbp-brand-text h1{
+.bb-panel-icon svg{ width:20px; height:20px; }
+.bb-panel-title{
   font-family:'Source Serif 4', serif;
   font-weight:600;
-  font-size: 21px;
-  color: #FBF9F4;
-  margin:0 0 3px;
-  letter-spacing:-0.01em;
-}
-.bbp-brand-text p{
+  font-size:17px;
+  color:#FBF9F4;
   margin:0;
+}
+.bb-panel-subtitle{
   font-size:12.5px;
   color:var(--muted);
-  font-weight:500;
+  margin:2px 0 0;
 }
-
-.bbp-close-btn{
-  width:34px; height:34px;
-  border-radius:9px;
+.bb-panel-close{
+  width:30px; height:30px;
+  border-radius:8px;
   border:1px solid var(--line);
-  background: rgba(255,255,255,0.03);
+  background:rgba(255,255,255,0.03);
+  color:var(--muted);
   display:flex; align-items:center; justify-content:center;
-  color: var(--muted);
   cursor:pointer;
-  transition: background .15s ease, color .15s ease, border-color .15s ease;
+  flex-shrink:0;
 }
-.bbp-close-btn:hover{ background: rgba(255,255,255,0.08); color: #FBF9F4; border-color: var(--line-strong); }
+.bb-panel-close svg{ width:15px; height:15px; }
+.bb-panel-close:hover{ color:#fff; background:rgba(255,255,255,0.07); }
 
-.bbp-actions-row{
+.bb-panel-body{
+  padding:20px 22px;
+}
+
+.bb-quick-actions-row{
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:12px;
-  padding: 18px 30px;
-  position:relative;
+  margin-bottom:16px;
 }
-.bbp-actions-label{
-  font-size:10.5px;
+.bb-quick-actions-label{
+  font-size:11px;
   font-weight:700;
-  letter-spacing:0.1em;
+  letter-spacing:0.06em;
   text-transform:uppercase;
-  color: var(--muted-soft);
-  flex-shrink:0;
+  color:var(--muted-soft);
 }
-.bbp-actions-buttons{ display:flex; align-items:center; gap:8px; }
-
-.bbp-btn-insert{
+.bb-quick-actions-buttons{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.bb-btn-insert{
   display:flex;
   align-items:center;
   gap:7px;
-  padding: 10px 17px;
-  border-radius: 10px;
-  border: 1px solid rgba(210,162,76,0.5);
-  background: linear-gradient(160deg, var(--gold-bright), var(--gold));
-  color: #241705;
-  font-size: 13.5px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: filter .15s ease, transform .1s ease;
-  white-space:nowrap;
-  box-shadow: 0 6px 18px -6px rgba(210,162,76,0.5);
-  font-family: inherit;
+  padding:9px 14px;
+  border-radius:10px;
+  border:1px solid var(--gold-line);
+  background:linear-gradient(160deg, var(--gold-bright), var(--gold));
+  color:#241705;
+  font-family:inherit;
+  font-size:12.5px;
+  font-weight:700;
+  cursor:pointer;
 }
-.bbp-btn-insert:hover{ filter: brightness(1.06); }
-.bbp-btn-insert:active{ transform: translateY(1px); }
-.bbp-btn-insert svg{ width:15px; height:15px; }
+.bb-btn-insert svg{ width:13px; height:13px; }
+.bb-btn-insert:hover{ filter:brightness(1.05); }
 
-.bbp-btn-icon-danger{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  width:38px; height:38px;
+.bb-btn-icon-only{
+  width:32px; height:32px;
   border-radius:10px;
   border:1px solid var(--line);
-  background: rgba(255,255,255,0.03);
-  color: var(--muted);
+  background:rgba(255,255,255,0.03);
+  color:var(--muted);
+  display:flex; align-items:center; justify-content:center;
   cursor:pointer;
-  transition: all .15s ease;
+  flex-shrink:0;
 }
-.bbp-btn-icon-danger:hover{
-  color: var(--brick);
-  border-color: rgba(201,107,79,0.4);
-  background: var(--brick-dim);
-}
-.bbp-btn-icon-danger svg{ width:16px; height:16px; }
+.bb-btn-icon-only svg{ width:14px; height:14px; }
+.bb-btn-icon-only:hover{ color:#F2D4CB; border-color:rgba(226,130,112,0.4); background:rgba(154,69,49,0.12); }
 
-.bbp-canvas-wrap{ margin: 4px 30px 22px; }
-
-.bbp-canvas-label-row{
+.bb-canvas-header{
   display:flex;
   align-items:center;
   justify-content:space-between;
-  margin-bottom:9px;
+  margin-bottom:8px;
 }
-.bbp-canvas-label{ font-size:12.5px; font-weight:600; color: #EDEBE3; }
-
-.bbp-md-badge{
+.bb-canvas-label{
+  font-size:13px;
+  font-weight:600;
+  color:#F0EEE6;
+}
+.bb-markdown-badge{
   display:flex;
   align-items:center;
   gap:5px;
   font-size:11px;
   font-weight:600;
-  color: var(--gold-bright);
-  background: var(--gold-dim);
-  border: 1px solid rgba(210,162,76,0.25);
-  padding: 4px 10px;
-  border-radius: 20px;
+  color:var(--gold-bright);
+  background:var(--gold-bg);
+  border:1px solid var(--gold-line);
+  padding:4px 9px;
+  border-radius:999px;
 }
-.bbp-md-badge svg{ width:11px; height:11px; }
+.bb-markdown-badge svg{ width:12px; height:12px; }
 
-.bbp-canvas-box{
-  position:relative;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: rgba(4,10,20,0.45);
-  box-shadow: inset 0 2px 10px rgba(0,0,0,0.35);
-  transition: border-color .15s ease, box-shadow .15s ease;
+.bb-textarea{
+  width:100%;
+  min-height:150px;
+  resize:vertical;
+  border-radius:12px;
+  border:1px solid var(--line);
+  background:rgba(255,255,255,0.02);
+  color:#F0EEE6;
+  font-family:inherit;
+  font-size:13.5px;
+  line-height:1.6;
+  padding:14px 16px;
+  outline:none;
 }
-.bbp-canvas-box:focus-within{
-  border-color: var(--gold);
-  box-shadow: 0 0 0 4px var(--focus), inset 0 2px 10px rgba(0,0,0,0.35);
-}
+.bb-textarea::placeholder{ color:var(--muted-soft); }
+.bb-textarea:focus{ border-color:var(--gold-line); }
 
-.bbp-canvas-box textarea{
-  width: 100%;
-  min-height: 168px;
-  max-height: 320px;
-  resize: vertical;
-  border: none;
-  background: transparent;
-  outline: none;
-  padding: 17px 19px;
-  font-family: 'Inter', sans-serif;
-  font-size: 14px;
-  line-height: 1.65;
-  color: #F1EFE9;
-  display:block;
-}
-.bbp-canvas-box textarea::placeholder{ color: rgba(230,232,240,0.32); }
-
-.bbp-canvas-footer-hint{
+.bb-canvas-footer{
   display:flex;
   align-items:center;
   justify-content:space-between;
-  padding: 9px 19px 11px;
-  border-top: 1px solid var(--line);
+  margin-top:8px;
 }
-.bbp-hint-text{ font-size:11.5px; color: var(--muted-soft); }
-.bbp-hint-text kbd{
-  font-family:'JetBrains Mono', monospace;
-  font-size:10.5px;
-  background: rgba(255,255,255,0.06);
-  border: 1px solid var(--line-strong);
-  border-radius:4px;
-  padding: 1px 5px;
-  color: var(--gold-bright);
-}
-.bbp-word-count{
+.bb-hint{
   font-size:11.5px;
-  color: var(--muted-soft);
-  font-variant-numeric: tabular-nums;
+  color:var(--muted-soft);
+}
+.bb-code{
+  background:rgba(255,255,255,0.06);
+  border-radius:4px;
+  padding:1px 5px;
+  font-family:'SFMono-Regular', Consolas, monospace;
+  font-size:11px;
+  color:var(--gold-bright);
+}
+.bb-dash{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  background:rgba(255,255,255,0.06);
+  border-radius:4px;
+  padding:1px 6px;
+  font-family:'SFMono-Regular', Consolas, monospace;
+  font-size:11px;
+  color:var(--gold-bright);
+  margin:0 1px;
+}
+.bb-word-count{
+  font-size:11.5px;
+  color:var(--muted-soft);
 }
 
-.bbp-footer{
+.bb-panel-footer{
   display:flex;
   align-items:center;
   justify-content:flex-end;
   gap:10px;
-  padding: 18px 30px 26px;
-  border-top: 1px solid var(--line);
-  position:relative;
+  padding:16px 22px;
+  border-top:1px solid var(--line);
+  background:rgba(255,255,255,0.015);
 }
-
-.bbp-btn-secondary{
-  padding: 11px 19px;
-  border-radius: 10px;
-  border: 1px solid var(--line-strong);
-  background: rgba(255,255,255,0.03);
-  color: #EDEBE3;
-  font-size: 13.5px;
-  font-weight: 600;
+.bb-btn-secondary{
+  padding:11px 18px;
+  border-radius:10px;
+  border:1px solid var(--line);
+  background:rgba(255,255,255,0.03);
+  color:#F0EEE6;
+  font-family:inherit;
+  font-size:13.5px;
+  font-weight:600;
   cursor:pointer;
-  transition: background .15s ease;
-  font-family: inherit;
 }
-.bbp-btn-secondary:hover{ background: rgba(255,255,255,0.07); }
+.bb-btn-secondary:hover{ background:rgba(255,255,255,0.06); }
 
-.bbp-btn-send{
+.bb-btn-primary{
   display:flex;
   align-items:center;
   gap:8px;
-  padding: 11px 21px;
-  border-radius: 10px;
-  border: 1px solid rgba(210,162,76,0.5);
-  background: linear-gradient(160deg, var(--gold-bright), var(--gold));
-  color: #241705;
-  font-size: 13.5px;
-  font-weight: 700;
+  padding:11px 18px;
+  border-radius:10px;
+  border:1px solid var(--gold-line);
+  background:linear-gradient(160deg, var(--gold-bright), var(--gold));
+  color:#241705;
+  font-family:inherit;
+  font-size:13.5px;
+  font-weight:700;
   cursor:pointer;
-  transition: filter .15s ease, transform .1s ease;
-  box-shadow: 0 8px 22px -6px rgba(210,162,76,0.55);
-  font-family: inherit;
+  box-shadow:0 10px 24px -8px rgba(210,162,76,0.4);
 }
-.bbp-btn-send:hover{ filter: brightness(1.06); }
-.bbp-btn-send:active{ transform: translateY(1px); }
-.bbp-btn-send:disabled{ cursor:not-allowed; filter:saturate(0.7) brightness(0.9); }
-.bbp-btn-send svg{ width:15px; height:15px; }
-
-.bbp-spinner{
-  width:14px; height:14px;
-  border:2px solid rgba(36,23,5,0.35);
-  border-top-color:#241705;
-  border-radius:50%;
-  animation:bbp-spin .7s linear infinite;
-  display:inline-block;
-}
-@keyframes bbp-spin{ to{ transform:rotate(360deg); } }
-
-@media (max-width: 480px){
-  .bbp-header, .bbp-actions-row, .bbp-canvas-wrap, .bbp-footer{ padding-left:20px; padding-right:20px; }
-  .bbp-actions-row{ flex-wrap:wrap; }
-}
+.bb-btn-primary svg{ width:13px; height:13px; }
+.bb-btn-primary:hover{ filter:brightness(1.05); }
 `;
