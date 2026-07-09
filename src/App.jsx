@@ -1,5 +1,6 @@
 import { useState } from "react";
 import LoginScreen from "./components/LoginScreen";
+import BoardbriefPanel from "./components/BoardbriefPanel";
 import { getStoredToken, storeToken, clearToken } from "./utils/auth";
 
 // Trello iframe context (set up by power-up.min.js loaded in index.html).
@@ -45,18 +46,16 @@ export default function App() {
   };
 
   return (
-    <div style={{
-      minHeight: "100vh", background: "#1a1a1a", color: "#e0e0e0",
-      display: "flex", flexDirection: "column", alignItems: "center",
-      justifyContent: "center", gap: 12, fontFamily: "sans-serif",
-    }}>
-      <p>Connected to Trello ✓</p>
-      <button onClick={signOut} style={{
-        background: "#0052cc", color: "#fff", border: "none",
-        borderRadius: 8, padding: "10px 20px", cursor: "pointer",
-      }}>
-        Sign out
-      </button>
-    </div>
+    <BoardbriefPanel
+      onSignOut={signOut}
+      onSaveDraft={(draft) => {
+        // TODO: persist the draft (e.g. Trello card/board plugin storage).
+        console.log("Saved draft:", draft);
+      }}
+      onSend={async (draft) => {
+        // TODO: wire this up to the backend endpoint that posts to the board.
+        console.log("Sending to board:", draft);
+      }}
+    />
   );
 }
