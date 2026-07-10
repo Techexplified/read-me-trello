@@ -1,33 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import LoginScreen from "./components/LoginScreen";
 import BoardbriefPanel from "./components/BoardbriefPanel";
-import { t, reportSize } from "./trello";
+import { t } from "./trello";
 import { getStoredToken, storeToken, clearToken } from "./utils/auth";
 
 export default function App() {
   const [token, setToken] = useState(() => getStoredToken());
-  const rootRef = useRef(null);
 
-  // Keep the Trello iframe sized to whatever we're actually rendering. Content
-  // height changes with auth state and with textarea/status changes, so we
-  // observe the rendered element rather than sizing once.
-  useEffect(() => {
-    if (!t || !rootRef.current) return;
-    const el = rootRef.current;
-
-    reportSize(el);
-    // One more pass after layout/fonts settle — closes the gap between the
-    // panel and the modal edge.
-    const settle = requestAnimationFrame(() => reportSize(el));
-
-    const observer = new ResizeObserver(() => reportSize(el));
-    observer.observe(el);
-
-    return () => {
-      cancelAnimationFrame(settle);
-      observer.disconnect();
-    };
-  }, [token]);
+  // Note: we deliberately do NOT call t.sizeTo() to grow the iframe to the
+  // content height. For a modal, Trello fixes the iframe to the height passed
+  // to t.modal() in connector.html; the app fills that height (height:100% in
+  // CSS) and scrolls its middle section internally. Growing to content is what
+  // caused Trello's outer scrollbar and pushed the footer below the fold.
 
   const handleAuth = async (newToken) => {
     storeToken(newToken);
@@ -52,7 +36,7 @@ export default function App() {
   };
 
   return (
-    <div className="modal" ref={rootRef}>
+    <div className="modal">
       <div className="header-glow" />
       {token ? (
         <BoardbriefPanel onSignOut={handleSignOut} />

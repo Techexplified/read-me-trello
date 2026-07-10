@@ -224,16 +224,17 @@ function BoardInsights({ onInsert }) {
   );
 }
 
-const MIN_H = 150, MAX_H = 320;
+const MIN_H = 150;
 const countWords = (s) => { const x = s.trim(); return x ? x.split(/\s+/).length : 0; };
 
 function MarkdownCanvas({ value, onChange, textareaRef }) {
+  // Grow to fit the content (no inner scrollbar). The panel body is the single
+  // scroll area, so long drafts scroll there instead of inside the textarea.
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = Math.min(Math.max(el.scrollHeight, MIN_H), MAX_H) + "px";
-    el.style.overflowY = el.scrollHeight > MAX_H ? "auto" : "hidden";
+    el.style.height = Math.max(el.scrollHeight, MIN_H) + "px";
   }, [value, textareaRef]);
 
   const words = countWords(value);
