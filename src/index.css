@@ -1352,3 +1352,76 @@ body,
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Sent review screen — confirmation banner + recipients
+   ══════════════════════════════════════════════════════════════════════════ */
+.bp-sent {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(29, 158, 117, 0.35);
+  background: rgba(29, 158, 117, 0.13);
+  animation: bp-fade-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.bp-sent__icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(29, 158, 117, 0.22);
+  color: #7fe3c4;
+}
+.bp-sent__icon svg {
+  width: 18px;
+  height: 18px;
+}
+.bp-sent__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #b9efdc;
+}
+.bp-sent__sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: rgba(185, 239, 220, 0.72);
+}
+
+.bp-recipients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bp-recipient {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12.5px;
+  color: #edebe3;
+}
+.bp-recipient__av {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #241705;
+  background: linear-gradient(155deg, var(--gold-bright), var(--gold) 75%);
+}
+.bp-recipient__name {
+  white-space: nowrap;
+}

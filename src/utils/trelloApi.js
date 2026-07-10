@@ -103,13 +103,35 @@ export async function fetchBoardMembers() {
 }
 
 // Post the summary as a card comment that @mentions the chosen members, so
-// Trello notifies each of them. usernames: array of Trello usernames.
+// Trello notifies each of them. Returns the created comment's action id so the
+// brief can be edited afterwards. usernames: array of Trello usernames.
 export async function sendSummaryToMembers(text, usernames) {
-  if (!t) return "preview";
+  if (!t) return { id: "preview", cardId: null, preview: true };
   const cardId = await resolveTargetCardId();
   if (!cardId) throw new Error("No card available to post to");
+  const res = await postComment(cardId, buildBriefBody(text, usernames));
+  return { id: res.id, cardId, preview: false };
+}
+
+function buildBriefBody(text, usernames) {
   const mentions = (usernames || []).filter(Boolean).map((u) => "@" + u).join(" ");
-  const body = mentions ? mentions + "\n\n" + text : text;
-  await postComment(cardId, body);
-  return "sent";
+  return mentions ? mentions + "\n\n" + text : text;
+}
+
+// Edit a brief that's already been sent (updates the Trello comment in place),
+// keeping the same recipient mentions so they stay tagged.
+export async function updateSentBrief(actionId, text, usernames) {
+  if (!t || !actionId || actionId === "preview") return "preview";
+  const token = getStoredToken();
+  if (!token) throw new Error("Not authorized yet — sign in with Trello first");
+
+  const url =
+    "https://api.trello.com/1/actions/" + actionId + "/text" +
+    "?value=" + encodeURIComponent(buildBriefBody(text, usernames)) +
+    "&token=" + encodeURIComponent(token) +
+    "&key=" + encodeURIComponent(TRELLO_API_KEY);
+
+  const res = await fetch(url, { method: "PUT" });
+  if (!res.ok) throw new Error("Trello API returned " + res.status);
+  return res.json();
 }

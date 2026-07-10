@@ -6,6 +6,7 @@ import {
   sendToBoard,
   fetchBoardMembers,
   sendSummaryToMembers,
+  updateSentBrief,
 } from "../utils/trelloApi";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -298,6 +299,29 @@ const Icon = {
         stroke="currentColor"
         strokeWidth="1.7"
         strokeLinecap="round"
+      />
+    </svg>
+  ),
+  save: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M5 4H16L20 8V19A1 1 0 0 1 19 20H5A1 1 0 0 1 4 19V5A1 1 0 0 1 5 4Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8 4V9H15"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8 20V14H16V20"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
       />
     </svg>
   ),
@@ -714,13 +738,7 @@ function MemberPicker({ onClose, onSend, sending }) {
     });
 
   const count = selected.size;
-  const send = () =>
-    onSend(
-      members
-        .filter((m) => selected.has(m.id))
-        .map((m) => m.username)
-        .filter(Boolean),
-    );
+  const send = () => onSend(members.filter((m) => selected.has(m.id)));
 
   return (
     <div
@@ -861,6 +879,127 @@ function MemberPicker({ onClose, onSend, sending }) {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
+   Sent review — confirmation + recipients + editable brief (Save updates it)
+   ══════════════════════════════════════════════════════════════════════════ */
+
+function SentReview({ recipients, initialText, onSave, onNewBrief }) {
+  const [value, setValue] = useState(initialText);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState({ message: "", kind: "idle" });
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.max(el.scrollHeight, MIN_H) + "px";
+  }, [value]);
+
+  const save = async () => {
+    setSaving(true);
+    setStatus({ message: "Saving changes…", kind: "info" });
+    try {
+      await onSave(value);
+      setDirty(false);
+      setStatus({ message: "Changes saved.", kind: "ok" });
+    } catch (err) {
+      setStatus({
+        message: "Couldn't save: " + (err?.message || "unknown error"),
+        kind: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const words = countWords(value);
+  const showIcon = status.kind === "ok" || status.kind === "error";
+  const n = recipients.length;
+
+  return (
+    <>
+      <div className="bp-panel__body">
+        <div className="bp-sent" role="status">
+          <span className="bp-sent__icon">
+            <Icon.check />
+          </span>
+          <div>
+            <p className="bp-sent__title">BoardBrief sent</p>
+            <p className="bp-sent__sub">
+              Delivered to {n} {n === 1 ? "member" : "members"}. You can still
+              edit it below.
+            </p>
+          </div>
+        </div>
+
+        <section className="bp-section">
+          <div className="bp-section__head">
+            <span className="bp-section__label">Recipients</span>
+          </div>
+          <div className="bp-recipients">
+            {recipients.map((r) => (
+              <span className="bp-recipient" key={r.id}>
+                <span className="bp-recipient__av">{r.initials}</span>
+                <span className="bp-recipient__name">{r.fullName}</span>
+              </span>
+            ))}
+          </div>
+        </section>
+
+        <section className="bp-section">
+          <div className="bp-section__head">
+            <span className="bp-canvas-label">BoardBrief</span>
+            <span className="bp-canvas__count">
+              {words} {words === 1 ? "word" : "words"}
+            </span>
+          </div>
+          <div className="bp-canvas">
+            <label htmlFor="bp-sent-text" className="sr-only">
+              Sent BoardBrief
+            </label>
+            <textarea
+              id="bp-sent-text"
+              ref={ref}
+              className="bp-canvas__input"
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value);
+                setDirty(true);
+              }}
+              spellCheck="true"
+            />
+          </div>
+        </section>
+      </div>
+
+      <footer className="bp-footer">
+        <span
+          className={`bp-status bp-status--${status.kind || "idle"}`}
+          role="status"
+          aria-live="polite"
+        >
+          {showIcon && (status.kind === "ok" ? <Icon.check /> : <Icon.alert />)}
+          {status.message}
+        </span>
+        <Button variant="secondary" onClick={onNewBrief}>
+          New brief
+        </Button>
+        <Button
+          variant="primary"
+          icon={<Icon.save />}
+          loading={saving}
+          disabled={!dirty}
+          onClick={save}
+        >
+          Save changes
+        </Button>
+      </footer>
+    </>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
    Orchestrator
    ══════════════════════════════════════════════════════════════════════════ */
 
@@ -876,6 +1015,7 @@ export default function BoardbriefPanel() {
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [sent, setSent] = useState(null); // { recipients, actionId, usernames } after send
   const textareaRef = useRef(null);
 
   // Board insights are fetched here (lifted) so the Insert button can live in
@@ -959,23 +1099,37 @@ export default function BoardbriefPanel() {
     setPicking(true);
   };
 
-  const handleConfirmSend = async (usernames) => {
+  const handleConfirmSend = async (recipients) => {
+    const usernames = recipients.map((r) => r.username).filter(Boolean);
     setSending(true);
     setInfo("Sending brief…");
     try {
-      const result = await sendSummaryToMembers(text, usernames);
-      const n = usernames.length;
-      setOk(
-        result === "preview"
-          ? `Sent to ${n} ${n === 1 ? "member" : "members"} (preview mode).`
-          : `Sent to ${n} ${n === 1 ? "member" : "members"}.`,
-      );
+      const res = await sendSummaryToMembers(text, usernames);
+      setSent({ recipients, actionId: res.id, usernames, text });
       setPicking(false);
+      setStatus({ message: "", kind: "idle" });
     } catch (err) {
       setErr("Couldn't send: " + (err?.message || "unknown error"));
     } finally {
       setSending(false);
     }
+  };
+
+  const handleSaveSent = async (editedText) => {
+    await updateSentBrief(sent.actionId, editedText, sent.usernames);
+    setSent((prev) => ({ ...prev, text: editedText }));
+    setText(editedText);
+  };
+
+  const handleNewBrief = async () => {
+    setSent(null);
+    setText("");
+    try {
+      await saveDraft("");
+    } catch {
+      /* ignore */
+    }
+    setStatus({ message: "", kind: "idle" });
   };
 
   const handleClear = async () => {
@@ -1009,45 +1163,56 @@ export default function BoardbriefPanel() {
         </div>
       </header>
 
-      <div className="bp-panel__body">
-        <BoardInsights
-          status={insightsStatus}
-          data={insights}
-          onRetry={loadInsights}
+      {sent ? (
+        <SentReview
+          recipients={sent.recipients}
+          initialText={sent.text}
+          onSave={handleSaveSent}
+          onNewBrief={handleNewBrief}
         />
-        <MarkdownCanvas
-          value={text}
-          onChange={setText}
-          textareaRef={textareaRef}
-          onInsert={handleInsertInsights}
-          canInsert={canInsert}
-          onClear={handleClear}
-          hasDraft={text.trim().length > 0}
-        />
-      </div>
+      ) : (
+        <>
+          <div className="bp-panel__body">
+            <BoardInsights
+              status={insightsStatus}
+              data={insights}
+              onRetry={loadInsights}
+            />
+            <MarkdownCanvas
+              value={text}
+              onChange={setText}
+              textareaRef={textareaRef}
+              onInsert={handleInsertInsights}
+              canInsert={canInsert}
+              onClear={handleClear}
+              hasDraft={text.trim().length > 0}
+            />
+          </div>
 
-      <footer className="bp-footer">
-        <span
-          className={`bp-status bp-status--${status.kind || "idle"}`}
-          role="status"
-          aria-live="polite"
-        >
-          {showStatusIcon &&
-            (status.kind === "ok" ? <Icon.check /> : <Icon.alert />)}
-          {status.message}
-        </span>
-        <Button variant="secondary" loading={saving} onClick={handleSave}>
-          Save as draft
-        </Button>
-        <Button
-          variant="primary"
-          loading={sending}
-          icon={<Icon.send />}
-          onClick={handleSend}
-        >
-          Send to board
-        </Button>
-      </footer>
+          <footer className="bp-footer">
+            <span
+              className={`bp-status bp-status--${status.kind || "idle"}`}
+              role="status"
+              aria-live="polite"
+            >
+              {showStatusIcon &&
+                (status.kind === "ok" ? <Icon.check /> : <Icon.alert />)}
+              {status.message}
+            </span>
+            <Button variant="secondary" loading={saving} onClick={handleSave}>
+              Save as draft
+            </Button>
+            <Button
+              variant="primary"
+              loading={sending}
+              icon={<Icon.send />}
+              onClick={handleSend}
+            >
+              Send to board
+            </Button>
+          </footer>
+        </>
+      )}
 
       {picking && (
         <MemberPicker
