@@ -107,6 +107,7 @@ const Icon = {
   check: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 13L9 17L19 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>),
   alert: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.7" /><path d="M12 8V13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /><circle cx="12" cy="16" r="1" fill="currentColor" /></svg>),
   send: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12L20 4L13 20L11 13L4 12Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>),
+  trash: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7H20M9 7V4.5C9 3.67 9.67 3 10.5 3H13.5C14.33 3 15 3.67 15 4.5V7M18.5 7L17.8 18.5C17.75 19.3 17.07 20 16.26 20H7.74C6.93 20 6.25 19.3 6.2 18.5L5.5 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>),
 };
 
 /* ── Reusable primitives ──────────────────────────────────────────────── */
@@ -161,7 +162,7 @@ const STAT_FIELDS = [
   { key: "noDueDate", label: "No due date", tone: "caution" },
 ];
 
-function BoardInsights({ onInsert }) {
+function BoardInsights({ onInsert, onClear, hasDraft }) {
   const [status, setStatus] = useState("loading"); // loading | ready | error
   const [data, setData] = useState(null);
 
@@ -178,7 +179,10 @@ function BoardInsights({ onInsert }) {
       <div className="bp-section__head">
         <span className="bp-section__label" id="bp-insights-label"><Icon.sparkle />Board insights</span>
         {status === "ready" && !isEmpty && (
-          <Button variant="ghost" icon={<Icon.plus />} onClick={() => data && onInsert(insightsToMarkdown(data))}>Insert into draft</Button>
+          <div className="bp-section__actions">
+            <Button variant="ghost" icon={<Icon.plus />} onClick={() => data && onInsert(insightsToMarkdown(data))}>Insert into draft</Button>
+            <Button variant="icon-danger" icon={<Icon.trash />} aria-label="Delete draft" title="Delete draft" onClick={onClear} disabled={!hasDraft} />
+          </div>
         )}
       </div>
 
@@ -227,28 +231,73 @@ function BoardInsights({ onInsert }) {
 const MIN_H = 150;
 const countWords = (s) => { const x = s.trim(); return x ? x.split(/\s+/).length : 0; };
 
+// Minimal, safe markdown → HTML for the preview (headings, bold, italic, code,
+// bullet lists). Input is HTML-escaped first, so it's safe to inject.
+function renderMarkdown(src) {
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const inline = (s) =>
+    s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+     .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, "$1<em>$2</em>")
+     .replace(/`([^`]+)`/g, "<code>$1</code>");
+
+  let html = "", inList = false;
+  for (const raw of esc(src).split("\n")) {
+    const h = raw.match(/^(#{1,6})\s+(.*)$/);
+    const li = raw.match(/^\s*[-*]\s+(.*)$/);
+    if (h) {
+      if (inList) { html += "</ul>"; inList = false; }
+      html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`;
+    } else if (li) {
+      if (!inList) { html += "<ul>"; inList = true; }
+      html += `<li>${inline(li[1])}</li>`;
+    } else {
+      if (inList) { html += "</ul>"; inList = false; }
+      if (raw.trim() === "") html += "<div class='md-gap'></div>";
+      else html += `<p>${inline(raw)}</p>`;
+    }
+  }
+  if (inList) html += "</ul>";
+  return html;
+}
+
 function MarkdownCanvas({ value, onChange, textareaRef }) {
+  const [preview, setPreview] = useState(false);
+
   // Grow to fit the content (no inner scrollbar). The panel body is the single
   // scroll area, so long drafts scroll there instead of inside the textarea.
   useEffect(() => {
+    if (preview) return;
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = Math.max(el.scrollHeight, MIN_H) + "px";
-  }, [value, textareaRef]);
+  }, [value, preview, textareaRef]);
 
   const words = countWords(value);
   return (
     <section className="bp-section" aria-labelledby="bp-canvas-label">
       <div className="bp-section__head">
         <span className="bp-canvas-label" id="bp-canvas-label">Draft canvas</span>
-        <span className="bp-md-badge"><Icon.md />Markdown enabled</span>
+        <div className="bp-seg" role="tablist" aria-label="Editor mode">
+          <button type="button" role="tab" aria-selected={!preview}
+            className={`bp-seg__btn ${!preview ? "is-active" : ""}`} onClick={() => setPreview(false)}>Write</button>
+          <button type="button" role="tab" aria-selected={preview}
+            className={`bp-seg__btn ${preview ? "is-active" : ""}`} onClick={() => setPreview(true)}>Preview</button>
+        </div>
       </div>
       <div className="bp-canvas">
-        <label htmlFor="bp-draft-text" className="sr-only">Draft canvas</label>
-        <textarea id="bp-draft-text" ref={textareaRef} className="bp-canvas__input" value={value}
-          onChange={(e) => onChange(e.target.value)} spellCheck="true"
-          placeholder="Start typing, or insert board insights above to drop them in instantly." />
+        {preview ? (
+          value.trim()
+            ? <div className="bp-canvas__preview" dangerouslySetInnerHTML={{ __html: renderMarkdown(value) }} />
+            : <div className="bp-canvas__preview bp-canvas__preview--empty">Nothing to preview yet.</div>
+        ) : (
+          <>
+            <label htmlFor="bp-draft-text" className="sr-only">Draft canvas</label>
+            <textarea id="bp-draft-text" ref={textareaRef} className="bp-canvas__input" value={value}
+              onChange={(e) => onChange(e.target.value)} spellCheck="true"
+              placeholder="Start typing, or insert board insights above to drop them in instantly." />
+          </>
+        )}
         <div className="bp-canvas__foot">
           <span className="bp-canvas__hint">Use <kbd>**bold**</kbd> and <kbd>-</kbd> for lists</span>
           <span className="bp-canvas__count">{words} {words === 1 ? "word" : "words"}</span>
@@ -317,7 +366,13 @@ export default function BoardbriefPanel() {
     finally { setSending(false); }
   };
 
-  const handleClose = () => { if (t) t.closeModal(); };
+  const handleClear = async () => {
+    if (text.trim() && !window.confirm("Delete the current draft? This can't be undone.")) return;
+    setText("");
+    try { await saveDraft(""); } catch { /* ignore */ }
+    setInfo("Draft deleted.");
+  };
+
   const showStatusIcon = status.kind === "ok" || status.kind === "error";
 
   return (
@@ -329,12 +384,11 @@ export default function BoardbriefPanel() {
         </div>
         <div className="bp-header__actions">
           <Badge variant={t ? "ok" : "neutral"} dot>{t ? "Connected" : "Preview"}</Badge>
-          <Button variant="icon" icon={<Icon.close />} aria-label="Close" title="Close" onClick={handleClose} />
         </div>
       </header>
 
       <div className="bp-panel__body">
-        <BoardInsights onInsert={handleInsert} />
+        <BoardInsights onInsert={handleInsert} onClear={handleClear} hasDraft={text.trim().length > 0} />
         <MarkdownCanvas value={text} onChange={setText} textareaRef={textareaRef} />
       </div>
 

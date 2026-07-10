@@ -434,3 +434,45 @@ html, body, #root{
 @media (max-width: 560px){
   .bp-stat-grid{ grid-template-columns:repeat(2, 1fr); }
 }
+
+/* ── Insert + delete actions ──────────────────────────────────────────── */
+.bp-section__actions{ display:flex; align-items:center; gap:8px; }
+
+/* ── Write / Preview toggle ───────────────────────────────────────────── */
+.bp-seg{
+  display:inline-flex; padding:2px; gap:2px;
+  border:1px solid var(--line); border-radius:9px; background:rgba(255,255,255,0.03);
+}
+.bp-seg__btn{
+  font:inherit; font-size:11.5px; font-weight:600; cursor:pointer;
+  border:none; background:transparent; color:var(--muted);
+  padding:5px 12px; border-radius:7px; transition:background .15s, color .15s;
+}
+.bp-seg__btn:hover{ color:#EDEBE3; }
+.bp-seg__btn.is-active{ background:var(--gold-dim); color:var(--gold-bright); }
+.bp-seg__btn:focus-visible{ outline:2px solid var(--gold-bright); outline-offset:2px; }
+
+/* ── Rendered markdown preview ────────────────────────────────────────── */
+.bp-canvas__preview{
+  padding:14px 16px; min-height:150px;
+  font-size:13.5px; line-height:1.65; color:#F1EFE9;
+}
+.bp-canvas__preview--empty{ color:rgba(230,232,240,0.32); }
+.bp-canvas__preview h1,.bp-canvas__preview h2,.bp-canvas__preview h3,
+.bp-canvas__preview h4,.bp-canvas__preview h5,.bp-canvas__preview h6{
+  font-family:'Source Serif 4', Georgia, serif; color:#FBF9F4;
+  margin:14px 0 6px; line-height:1.3;
+}
+.bp-canvas__preview h1{ font-size:19px; } .bp-canvas__preview h2{ font-size:17px; }
+.bp-canvas__preview h3{ font-size:15px; } .bp-canvas__preview h4{ font-size:13.5px; }
+.bp-canvas__preview > :first-child{ margin-top:0; }
+.bp-canvas__preview p{ margin:0 0 8px; }
+.bp-canvas__preview ul{ margin:0 0 8px; padding-left:20px; }
+.bp-canvas__preview li{ margin:2px 0; }
+.bp-canvas__preview strong{ color:#FBF9F4; font-weight:700; }
+.bp-canvas__preview em{ color:#EDEBE3; }
+.bp-canvas__preview code{
+  font-family:'SFMono-Regular', Consolas, monospace; font-size:12px;
+  background:rgba(255,255,255,0.06); border-radius:4px; padding:1px 5px; color:var(--gold-bright);
+}
+.bp-canvas__preview .md-gap{ height:8px; }
