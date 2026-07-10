@@ -3,6 +3,30 @@ import { getStoredToken } from "./auth";
 
 const draftKey = () => "draft:" + (listId ? "list:" + listId : "board");
 
+// Pull live counts from the board/list this Power-Up is attached to and return
+// a markdown metrics block ready to drop into the draft.
+export async function fetchBoardInsights() {
+  if (!t) {
+    return "### Board insights\n- Open cards: **12**\n- Cards with a due date: **4**\n\n";
+  }
+
+  const [board, list, cards] = await Promise.all([
+    t.board("name"),
+    t.list("all"),
+    t.cards("all"),
+  ]);
+
+  const open = (cards || []).filter((c) => !c.closed);
+  const due = open.filter((c) => !!c.due).length;
+
+  return (
+    "### Board insights — " + board.name + "\n" +
+    "- List: **" + list.name + "**\n" +
+    "- Open cards: **" + open.length + "**\n" +
+    "- Cards with a due date: **" + due + "**\n\n"
+  );
+}
+
 export async function saveDraft(text) {
   if (!t) return "local";
   await t.set("member", "private", draftKey(), text);
@@ -50,5 +74,42 @@ export async function sendToBoard(text) {
   const cardId = await resolveTargetCardId();
   if (!cardId) throw new Error("No card available to post to");
   await postComment(cardId, text);
+  return "sent";
+}
+
+const initialsFrom = (name = "") =>
+  name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
+
+// Sample members for standalone "preview" mode (opened outside Trello).
+const SAMPLE_MEMBERS = [
+  { id: "1", fullName: "Samruddhi Barahate", username: "samruddhi", initials: "SB" },
+  { id: "2", fullName: "Alex Kim", username: "alexk", initials: "AK" },
+  { id: "3", fullName: "Priya Nair", username: "priyan", initials: "PN" },
+  { id: "4", fullName: "Jordan Lee", username: "jlee", initials: "JL" },
+  { id: "5", fullName: "Chris Doyle", username: "cdoyle", initials: "CD" },
+];
+
+// All members of the board this Power-Up is attached to.
+export async function fetchBoardMembers() {
+  if (!t) return SAMPLE_MEMBERS;
+  const res = await t.board("members");
+  const list = (res && res.members) || [];
+  return list.map((m) => ({
+    id: m.id,
+    fullName: m.fullName || m.username || "Member",
+    username: m.username || "",
+    initials: m.initials || initialsFrom(m.fullName || m.username || "M"),
+  }));
+}
+
+// Post the summary as a card comment that @mentions the chosen members, so
+// Trello notifies each of them. usernames: array of Trello usernames.
+export async function sendSummaryToMembers(text, usernames) {
+  if (!t) return "preview";
+  const cardId = await resolveTargetCardId();
+  if (!cardId) throw new Error("No card available to post to");
+  const mentions = (usernames || []).filter(Boolean).map((u) => "@" + u).join(" ");
+  const body = mentions ? mentions + "\n\n" + text : text;
+  await postComment(cardId, body);
   return "sent";
 }

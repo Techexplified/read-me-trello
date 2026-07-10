@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t, mode, listId } from "../trello";
-import { saveDraft, loadDraft, sendToBoard } from "../utils/trelloApi";
+import {
+  saveDraft,
+  loadDraft,
+  sendToBoard,
+  fetchBoardMembers,
+  sendSummaryToMembers,
+} from "../utils/trelloApi";
 
 /* ══════════════════════════════════════════════════════════════════════════
    Board insights — computed from live Trello data (no AI).
@@ -281,6 +287,17 @@ const Icon = {
         strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  search: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.7" />
+      <path
+        d="M20 20L16.5 16.5"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
       />
     </svg>
   ),
@@ -640,6 +657,210 @@ function MarkdownCanvas({
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
+   Member picker — searchable, multi-select overlay shown on "Send to board"
+   ══════════════════════════════════════════════════════════════════════════ */
+
+function MemberPicker({ onClose, onSend, sending }) {
+  const [status, setStatus] = useState("loading"); // loading | ready | error
+  const [members, setMembers] = useState([]);
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState(() => new Set());
+
+  const load = useCallback(() => {
+    setStatus("loading");
+    fetchBoardMembers()
+      .then((m) => {
+        setMembers(m);
+        setStatus("ready");
+      })
+      .catch(() => setStatus("error"));
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Close on Escape.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const q = query.trim().toLowerCase();
+  const filtered = members.filter(
+    (m) =>
+      !q ||
+      m.fullName.toLowerCase().includes(q) ||
+      m.username.toLowerCase().includes(q),
+  );
+
+  const toggle = (id) =>
+    setSelected((prev) => {
+      const n = new Set(prev);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
+
+  const allVisibleSelected =
+    filtered.length > 0 && filtered.every((m) => selected.has(m.id));
+  const toggleAll = () =>
+    setSelected((prev) => {
+      const n = new Set(prev);
+      if (allVisibleSelected) filtered.forEach((m) => n.delete(m.id));
+      else filtered.forEach((m) => n.add(m.id));
+      return n;
+    });
+
+  const count = selected.size;
+  const send = () =>
+    onSend(
+      members
+        .filter((m) => selected.has(m.id))
+        .map((m) => m.username)
+        .filter(Boolean),
+    );
+
+  return (
+    <div
+      className="bp-picker"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Send brief to members"
+    >
+      <div className="bp-picker__backdrop" onClick={onClose} />
+      <div className="bp-picker__panel">
+        <div className="bp-picker__head">
+          <div>
+            <h2 className="bp-picker__title">Send to members</h2>
+            <p className="bp-picker__sub">
+              Search and select who gets this brief.
+            </p>
+          </div>
+          <Button
+            variant="icon"
+            icon={<Icon.close />}
+            aria-label="Close"
+            onClick={onClose}
+          />
+        </div>
+
+        <div className="bp-picker__search">
+          <Icon.search />
+          <input
+            autoFocus
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by name or username"
+            aria-label="Search members"
+          />
+        </div>
+
+        {status === "ready" && members.length > 0 && (
+          <div className="bp-picker__meta">
+            <span>
+              {filtered.length} {filtered.length === 1 ? "member" : "members"}
+            </span>
+            <button
+              type="button"
+              className="bp-linkbtn"
+              onClick={toggleAll}
+              disabled={filtered.length === 0}
+            >
+              {allVisibleSelected ? "Clear all" : "Select all"}
+            </button>
+          </div>
+        )}
+
+        <div className="bp-picker__list">
+          {status === "loading" &&
+            Array.from({ length: 5 }).map((_, i) => (
+              <div className="bp-member bp-member--skeleton" key={i}>
+                <Skeleton width={32} height={32} radius={999} />
+                <div style={{ flex: 1 }}>
+                  <Skeleton width={120} height={11} />
+                  <Skeleton width={80} height={10} style={{ marginTop: 6 }} />
+                </div>
+              </div>
+            ))}
+
+          {status === "error" && (
+            <div
+              className="bp-insights-error"
+              role="alert"
+              style={{ margin: 4 }}
+            >
+              <p>Couldn’t load members.</p>
+              <Button variant="ghost" onClick={load}>
+                Try again
+              </Button>
+            </div>
+          )}
+
+          {status === "ready" && filtered.length === 0 && (
+            <div className="bp-empty" style={{ margin: 4 }}>
+              <p className="bp-empty__title">
+                {query ? "No members match" : "No members on this board"}
+              </p>
+              {query && (
+                <p className="bp-empty__desc">
+                  Try a different name or username.
+                </p>
+              )}
+            </div>
+          )}
+
+          {status === "ready" &&
+            filtered.map((m) => {
+              const on = selected.has(m.id);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  className={`bp-member ${on ? "is-selected" : ""}`}
+                  onClick={() => toggle(m.id)}
+                >
+                  <span className="bp-member__avatar">{m.initials}</span>
+                  <span className="bp-member__meta">
+                    <span className="bp-member__name">{m.fullName}</span>
+                    {m.username && (
+                      <span className="bp-member__user">@{m.username}</span>
+                    )}
+                  </span>
+                  <span className={`bp-member__check ${on ? "is-on" : ""}`}>
+                    {on && <Icon.check />}
+                  </span>
+                </button>
+              );
+            })}
+        </div>
+
+        <div className="bp-picker__foot">
+          <span className="bp-picker__count">{count} selected</span>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            icon={<Icon.send />}
+            loading={sending}
+            disabled={count === 0}
+            onClick={send}
+          >
+            Send to {count > 0 ? count : ""}{" "}
+            {count === 1 ? "member" : "members"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
    Orchestrator
    ══════════════════════════════════════════════════════════════════════════ */
 
@@ -654,6 +875,7 @@ export default function BoardbriefPanel() {
   const [status, setStatus] = useState({ message: "", kind: "idle" });
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
+  const [picking, setPicking] = useState(false);
   const textareaRef = useRef(null);
 
   // Board insights are fetched here (lifted) so the Insert button can live in
@@ -729,20 +951,26 @@ export default function BoardbriefPanel() {
     }
   };
 
-  const handleSend = async () => {
+  const handleSend = () => {
     if (!text.trim()) {
       setErr("Write a draft before sending.");
       return;
     }
+    setPicking(true);
+  };
+
+  const handleConfirmSend = async (usernames) => {
     setSending(true);
-    setInfo("Sending to board…");
+    setInfo("Sending brief…");
     try {
-      const result = await sendToBoard(text);
+      const result = await sendSummaryToMembers(text, usernames);
+      const n = usernames.length;
       setOk(
         result === "preview"
-          ? "Sent (preview mode — no live Trello)."
-          : "Posted to board.",
+          ? `Sent to ${n} ${n === 1 ? "member" : "members"} (preview mode).`
+          : `Sent to ${n} ${n === 1 ? "member" : "members"}.`,
       );
+      setPicking(false);
     } catch (err) {
       setErr("Couldn't send: " + (err?.message || "unknown error"));
     } finally {
@@ -820,6 +1048,14 @@ export default function BoardbriefPanel() {
           Send to board
         </Button>
       </footer>
+
+      {picking && (
+        <MemberPicker
+          onClose={() => setPicking(false)}
+          onSend={handleConfirmSend}
+          sending={sending}
+        />
+      )}
     </div>
   );
 }
