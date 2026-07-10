@@ -8,24 +8,45 @@ import { saveDraft, loadDraft, sendToBoard } from "../utils/trelloApi";
    labels, since Trello has no native status. Tweak the keyword rules below.
    ══════════════════════════════════════════════════════════════════════════ */
 
-const DONE_RE = /\b(done|complete|completed|shipped|resolved|closed|archive)\b/i;
-const PROGRESS_RE = /\b(progress|doing|active|wip|working|in review|review|dev)\b/i;
+const DONE_RE =
+  /\b(done|complete|completed|shipped|resolved|closed|archive)\b/i;
+const PROGRESS_RE =
+  /\b(progress|doing|active|wip|working|in review|review|dev)\b/i;
 const BLOCK_RE = /block/i;
 
 const SAMPLE = {
-  boardName: "My Trello board", listName: null,
-  total: 24, completed: 8, inProgress: 6, blocked: 2,
-  overdue: 3, dueToday: 1, unassigned: 4, noDueDate: 5,
+  boardName: "My Trello board",
+  listName: null,
+  total: 24,
+  completed: 8,
+  inProgress: 6,
+  blocked: 2,
+  overdue: 3,
+  dueToday: 1,
+  unassigned: 4,
+  noDueDate: 5,
   warnings: [
     { key: "overdue", label: "overdue", count: 3, tone: "warning" },
     { key: "blocked", label: "blocked", count: 2, tone: "warning" },
-    { key: "unassigned", label: "without an assignee", count: 4, tone: "caution" },
-    { key: "noDueDate", label: "without a due date", count: 5, tone: "caution" },
+    {
+      key: "unassigned",
+      label: "without an assignee",
+      count: 4,
+      tone: "caution",
+    },
+    {
+      key: "noDueDate",
+      label: "without a due date",
+      count: 5,
+      tone: "caution",
+    },
   ],
 };
 
 const sameDay = (a, b) =>
-  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
 
 async function fetchStructuredInsights() {
   if (!t) return { ...SAMPLE };
@@ -34,23 +55,35 @@ async function fetchStructuredInsights() {
     t.board("name").catch(() => ({ name: "this board" })),
     t.cards("all").catch(() => []),
     t.lists("all").catch(() => []),
-    mode === "board" || !listId ? Promise.resolve(null) : t.list("all").catch(() => null),
+    mode === "board" || !listId
+      ? Promise.resolve(null)
+      : t.list("all").catch(() => null),
   ]);
 
   const listName = {};
-  (lists || []).forEach((l) => { listName[l.id] = l.name || ""; });
+  (lists || []).forEach((l) => {
+    listName[l.id] = l.name || "";
+  });
 
   const now = new Date();
   const nowMs = now.getTime();
   const open = (cards || []).filter((c) => !c.closed);
 
-  let completed = 0, inProgress = 0, blocked = 0, overdue = 0, dueToday = 0, unassigned = 0, noDueDate = 0;
+  let completed = 0,
+    inProgress = 0,
+    blocked = 0,
+    overdue = 0,
+    dueToday = 0,
+    unassigned = 0,
+    noDueDate = 0;
 
   for (const c of open) {
     const lname = listName[c.idList] || "";
     const labels = c.labels || [];
     const isDone = c.dueComplete || DONE_RE.test(lname);
-    const isBlocked = BLOCK_RE.test(lname) || labels.some((l) => l.name && BLOCK_RE.test(l.name));
+    const isBlocked =
+      BLOCK_RE.test(lname) ||
+      labels.some((l) => l.name && BLOCK_RE.test(l.name));
     if (isDone) completed++;
     if (isBlocked) blocked++;
     if (!isDone && PROGRESS_RE.test(lname)) inProgress++;
@@ -68,13 +101,32 @@ async function fetchStructuredInsights() {
     { key: "overdue", label: "overdue", count: overdue, tone: "warning" },
     { key: "blocked", label: "blocked", count: blocked, tone: "warning" },
     { key: "dueToday", label: "due today", count: dueToday, tone: "caution" },
-    { key: "unassigned", label: "without an assignee", count: unassigned, tone: "caution" },
-    { key: "noDueDate", label: "without a due date", count: noDueDate, tone: "caution" },
+    {
+      key: "unassigned",
+      label: "without an assignee",
+      count: unassigned,
+      tone: "caution",
+    },
+    {
+      key: "noDueDate",
+      label: "without a due date",
+      count: noDueDate,
+      tone: "caution",
+    },
   ].filter((w) => w.count > 0);
 
   return {
-    boardName: board?.name || "this board", listName: currentList?.name || null,
-    total: open.length, completed, inProgress, blocked, overdue, dueToday, unassigned, noDueDate, warnings,
+    boardName: board?.name || "this board",
+    listName: currentList?.name || null,
+    total: open.length,
+    completed,
+    inProgress,
+    blocked,
+    overdue,
+    dueToday,
+    unassigned,
+    noDueDate,
+    warnings,
   };
 }
 
@@ -82,12 +134,20 @@ function insightsToMarkdown(d) {
   const lines = [`### Board insights — ${d.boardName}`];
   if (d.listName) lines.push(`_List: ${d.listName}_`);
   lines.push(
-    "", "**Overview**",
-    `- Total cards: **${d.total}**`, `- Completed: **${d.completed}**`,
-    `- In progress: **${d.inProgress}**`, `- Blocked: **${d.blocked}**`,
-    "", "**Timing**",
-    `- Overdue: **${d.overdue}**`, `- Due today: **${d.dueToday}**`, `- No due date: **${d.noDueDate}**`,
-    "", "**Ownership**", `- Unassigned: **${d.unassigned}**`,
+    "",
+    "**Overview**",
+    `- Total cards: **${d.total}**`,
+    `- Completed: **${d.completed}**`,
+    `- In progress: **${d.inProgress}**`,
+    `- Blocked: **${d.blocked}**`,
+    "",
+    "**Timing**",
+    `- Overdue: **${d.overdue}**`,
+    `- Due today: **${d.dueToday}**`,
+    `- No due date: **${d.noDueDate}**`,
+    "",
+    "**Ownership**",
+    `- Unassigned: **${d.unassigned}**`,
   );
   if (d.warnings?.length) {
     lines.push("", "**Needs attention**");
@@ -98,53 +158,200 @@ function insightsToMarkdown(d) {
 
 /* ── Icons ────────────────────────────────────────────────────────────── */
 const Icon = {
-  brief: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3.5C6 2.67157 6.67157 2 7.5 2H16.5C17.3284 2 18 2.67157 18 3.5V20.5C18 21.3284 17.3284 22 16.5 22H7.5C6.67157 22 6 21.3284 6 20.5V3.5Z" stroke="#241705" strokeWidth="1.6" /><path d="M9 7H15M9 11H15M9 15H12.5" stroke="#241705" strokeWidth="1.6" strokeLinecap="round" /></svg>),
-  close: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6L18 18M6 18L18 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>),
-  sparkle: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3L13.9 7.6L18.5 9L13.9 10.9L12 15L10.1 10.9L5.5 9L10.1 7.6L12 3Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>),
-  plus: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5V19M5 12H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>),
-  warn: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3L21 19H3L12 3Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M12 9V13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /><circle cx="12" cy="16" r="1" fill="currentColor" /></svg>),
-  md: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" /><path d="M6.5 15V9L9.5 12.5L12.5 9V15M15.5 9V15L18 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>),
-  check: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 13L9 17L19 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>),
-  alert: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.7" /><path d="M12 8V13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /><circle cx="12" cy="16" r="1" fill="currentColor" /></svg>),
-  send: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12L20 4L13 20L11 13L4 12Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>),
-  trash: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7H20M9 7V4.5C9 3.67 9.67 3 10.5 3H13.5C14.33 3 15 3.67 15 4.5V7M18.5 7L17.8 18.5C17.75 19.3 17.07 20 16.26 20H7.74C6.93 20 6.25 19.3 6.2 18.5L5.5 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>),
+  brief: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M6 3.5C6 2.67157 6.67157 2 7.5 2H16.5C17.3284 2 18 2.67157 18 3.5V20.5C18 21.3284 17.3284 22 16.5 22H7.5C6.67157 22 6 21.3284 6 20.5V3.5Z"
+        stroke="#241705"
+        strokeWidth="1.6"
+      />
+      <path
+        d="M9 7H15M9 11H15M9 15H12.5"
+        stroke="#241705"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  ),
+  close: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M6 6L18 18M6 18L18 6"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  ),
+  sparkle: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 3L13.9 7.6L18.5 9L13.9 10.9L12 15L10.1 10.9L5.5 9L10.1 7.6L12 3Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  plus: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 5V19M5 12H19"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  ),
+  warn: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 3L21 19H3L12 3Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 9V13"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <circle cx="12" cy="16" r="1" fill="currentColor" />
+    </svg>
+  ),
+  md: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect
+        x="3"
+        y="5"
+        width="18"
+        height="14"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <path
+        d="M6.5 15V9L9.5 12.5L12.5 9V15M15.5 9V15L18 12"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  check: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M5 13L9 17L19 7"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  alert: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.7" />
+      <path
+        d="M12 8V13"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <circle cx="12" cy="16" r="1" fill="currentColor" />
+    </svg>
+  ),
+  send: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4 12L20 4L13 20L11 13L4 12Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  trash: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4 7H20M9 7V4.5C9 3.67 9.67 3 10.5 3H13.5C14.33 3 15 3.67 15 4.5V7M18.5 7L17.8 18.5C17.75 19.3 17.07 20 16.26 20H7.74C6.93 20 6.25 19.3 6.2 18.5L5.5 7"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
 };
 
 /* ── Reusable primitives ──────────────────────────────────────────────── */
 const Badge = ({ variant = "neutral", dot, children }) => (
-  <span className={`bp-badge bp-badge--${variant}`}>{dot && <span className="bp-badge__dot" />}{children}</span>
+  <span className={`bp-badge bp-badge--${variant}`}>
+    {dot && <span className="bp-badge__dot" />}
+    {children}
+  </span>
 );
 
-function Button({ variant = "secondary", loading = false, icon = null, children, className = "", type = "button", ...rest }) {
+function Button({
+  variant = "secondary",
+  loading = false,
+  icon = null,
+  children,
+  className = "",
+  type = "button",
+  ...rest
+}) {
   const iconOnly = variant === "icon" || variant === "icon-danger";
   return (
-    <button type={type} className={`bp-btn bp-btn--${variant} ${className}`} disabled={loading || rest.disabled} aria-busy={loading || undefined} {...rest}>
-      {loading && !iconOnly ? <span className="bp-spinner" aria-hidden="true" /> : icon}
+    <button
+      type={type}
+      className={`bp-btn bp-btn--${variant} ${className}`}
+      disabled={loading || rest.disabled}
+      aria-busy={loading || undefined}
+      {...rest}
+    >
+      {loading && !iconOnly ? (
+        <span className="bp-spinner" aria-hidden="true" />
+      ) : (
+        icon
+      )}
       {!iconOnly && children}
     </button>
   );
 }
 
 const Skeleton = ({ width = "100%", height = 14, radius = 6, style = {} }) => (
-  <span className="bp-skeleton" style={{ width, height, borderRadius: radius, ...style }} aria-hidden="true" />
+  <span
+    className="bp-skeleton"
+    style={{ width, height, borderRadius: radius, ...style }}
+    aria-hidden="true"
+  />
 );
 
 /* ── Section pieces ───────────────────────────────────────────────────── */
 const SummaryCard = ({ label, value, tone = "neutral", index = 0 }) => (
   <div className="bp-summary" style={{ animationDelay: `${index * 45}ms` }}>
     <div className="bp-summary__label">{label}</div>
-    <div className={`bp-summary__value bp-summary__value--${tone}`}>{value}</div>
+    <div className={`bp-summary__value bp-summary__value--${tone}`}>
+      {value}
+    </div>
   </div>
 );
 
 const WarningCard = ({ title, warnings = [] }) => (
   <div className="bp-warning" role="status">
-    <span className="bp-warning__icon"><Icon.warn /></span>
+    <span className="bp-warning__icon">
+      <Icon.warn />
+    </span>
     <div className="bp-warning__body">
       <p className="bp-warning__title">{title}</p>
       <ul className="bp-warning__chips">
         {warnings.map((w) => (
-          <li key={w.key} className={`bp-chip bp-chip--${w.tone || "warning"}`}><strong>{w.count}</strong> {w.label}</li>
+          <li key={w.key} className={`bp-chip bp-chip--${w.tone || "warning"}`}>
+            <strong>{w.count}</strong> {w.label}
+          </li>
         ))}
       </ul>
     </div>
@@ -168,7 +375,10 @@ function BoardInsights({ status, data, onRetry }) {
   return (
     <section className="bp-section" aria-labelledby="bp-insights-label">
       <div className="bp-section__head">
-        <span className="bp-section__label" id="bp-insights-label"><Icon.sparkle />Board insights</span>
+        <span className="bp-section__label" id="bp-insights-label">
+          <Icon.sparkle />
+          Board insights
+        </span>
       </div>
 
       {status === "loading" && (
@@ -176,37 +386,60 @@ function BoardInsights({ status, data, onRetry }) {
           <div className="bp-stat-grid" aria-hidden="true">
             {Array.from({ length: 8 }).map((_, i) => (
               <div className="bp-summary bp-summary--skeleton" key={i}>
-                <Skeleton width={64} height={11} /><Skeleton width={34} height={22} style={{ marginTop: 8 }} />
+                <Skeleton width={64} height={11} />
+                <Skeleton width={34} height={22} style={{ marginTop: 8 }} />
               </div>
             ))}
           </div>
-          <Skeleton width="100%" height={64} radius={12} style={{ marginTop: 10 }} />
-          <span className="sr-only" role="status">Analyzing board…</span>
+          <Skeleton
+            width="100%"
+            height={64}
+            radius={12}
+            style={{ marginTop: 10 }}
+          />
+          <span className="sr-only" role="status">
+            Analyzing board…
+          </span>
         </>
       )}
 
       {status === "error" && (
         <div className="bp-insights-error" role="alert">
           <p>Couldn’t analyze this board.</p>
-          <Button variant="ghost" onClick={onRetry}>Try again</Button>
+          <Button variant="ghost" onClick={onRetry}>
+            Try again
+          </Button>
         </div>
       )}
 
       {isEmpty && (
         <div className="bp-empty">
           <p className="bp-empty__title">No cards to analyze yet</p>
-          <p className="bp-empty__desc">Add cards to this board and the stats will appear here.</p>
+          <p className="bp-empty__desc">
+            Add cards to this board and the stats will appear here.
+          </p>
         </div>
       )}
 
       {status === "ready" && !isEmpty && data && (
         <>
-          <div className="bp-stat-grid">
-            {STAT_FIELDS.map((f, i) => <SummaryCard key={f.key} label={f.label} value={data[f.key]} tone={f.tone} index={i} />)}
-          </div>
           {data.warnings?.length > 0 && (
-            <WarningCard title={`${data.warnings.reduce((n, w) => n + w.count, 0)} items need attention`} warnings={data.warnings} />
+            <WarningCard
+              title={`${data.warnings.reduce((n, w) => n + w.count, 0)} items need attention`}
+              warnings={data.warnings}
+            />
           )}
+          <div className="bp-stat-grid">
+            {STAT_FIELDS.map((f, i) => (
+              <SummaryCard
+                key={f.key}
+                label={f.label}
+                value={data[f.key]}
+                tone={f.tone}
+                index={i}
+              />
+            ))}
+          </div>
         </>
       )}
     </section>
@@ -214,29 +447,44 @@ function BoardInsights({ status, data, onRetry }) {
 }
 
 const MIN_H = 150;
-const countWords = (s) => { const x = s.trim(); return x ? x.split(/\s+/).length : 0; };
+const countWords = (s) => {
+  const x = s.trim();
+  return x ? x.split(/\s+/).length : 0;
+};
 
 // Minimal, safe markdown → HTML for the preview (headings, bold, italic, code,
 // bullet lists). Input is HTML-escaped first, so it's safe to inject.
 function renderMarkdown(src) {
-  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const esc = (s) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const inline = (s) =>
-    s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-     .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, "$1<em>$2</em>")
-     .replace(/`([^`]+)`/g, "<code>$1</code>");
+    s
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, "$1<em>$2</em>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>");
 
-  let html = "", inList = false;
+  let html = "",
+    inList = false;
   for (const raw of esc(src).split("\n")) {
     const h = raw.match(/^(#{1,6})\s+(.*)$/);
     const li = raw.match(/^\s*[-*]\s+(.*)$/);
     if (h) {
-      if (inList) { html += "</ul>"; inList = false; }
+      if (inList) {
+        html += "</ul>";
+        inList = false;
+      }
       html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`;
     } else if (li) {
-      if (!inList) { html += "<ul>"; inList = true; }
+      if (!inList) {
+        html += "<ul>";
+        inList = true;
+      }
       html += `<li>${inline(li[1])}</li>`;
     } else {
-      if (inList) { html += "</ul>"; inList = false; }
+      if (inList) {
+        html += "</ul>";
+        inList = false;
+      }
       if (raw.trim() === "") html += "<div class='md-gap'></div>";
       else html += `<p>${inline(raw)}</p>`;
     }
@@ -245,7 +493,15 @@ function renderMarkdown(src) {
   return html;
 }
 
-function MarkdownCanvas({ value, onChange, textareaRef, onInsert, canInsert, onClear, hasDraft }) {
+function MarkdownCanvas({
+  value,
+  onChange,
+  textareaRef,
+  onInsert,
+  canInsert,
+  onClear,
+  hasDraft,
+}) {
   const [preview, setPreview] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
@@ -260,53 +516,121 @@ function MarkdownCanvas({ value, onChange, textareaRef, onInsert, canInsert, onC
   }, [value, preview, textareaRef]);
 
   // Drop out of the confirm state if the draft empties by another path.
-  useEffect(() => { if (!hasDraft) setConfirming(false); }, [hasDraft]);
+  useEffect(() => {
+    if (!hasDraft) setConfirming(false);
+  }, [hasDraft]);
 
   const words = countWords(value);
   return (
     <section className="bp-section" aria-labelledby="bp-canvas-label">
       <div className="bp-section__head">
         <div className="bp-canvas-lead">
-          <span className="bp-canvas-label" id="bp-canvas-label">Draft canvas</span>
+          <span className="bp-canvas-label" id="bp-canvas-label">
+            Draft canvas
+          </span>
           {confirming ? (
-            <div className="bp-confirm" role="group" aria-label="Confirm delete draft">
+            <div
+              className="bp-confirm"
+              role="group"
+              aria-label="Confirm delete draft"
+            >
               <span className="bp-confirm__text">Delete draft?</span>
-              <button type="button" className="bp-confirm__btn bp-confirm__btn--del"
-                onClick={() => { onClear(); setConfirming(false); }} autoFocus>Delete</button>
-              <button type="button" className="bp-confirm__btn bp-confirm__btn--cancel"
-                onClick={() => setConfirming(false)}>Cancel</button>
+              <button
+                type="button"
+                className="bp-confirm__btn bp-confirm__btn--del"
+                onClick={() => {
+                  onClear();
+                  setConfirming(false);
+                }}
+                autoFocus
+              >
+                Delete
+              </button>
+              <button
+                type="button"
+                className="bp-confirm__btn bp-confirm__btn--cancel"
+                onClick={() => setConfirming(false)}
+              >
+                Cancel
+              </button>
             </div>
           ) : (
             <>
-              <Button variant="ghost" icon={<Icon.plus />} onClick={onInsert} disabled={!canInsert}>Insert insights</Button>
-              <Button variant="icon-danger" icon={<Icon.trash />} aria-label="Delete draft" title="Delete draft"
-                onClick={() => setConfirming(true)} disabled={!hasDraft} />
+              <Button
+                variant="ghost"
+                icon={<Icon.plus />}
+                onClick={onInsert}
+                disabled={!canInsert}
+              >
+                Insert insights
+              </Button>
+              <Button
+                variant="icon-danger"
+                icon={<Icon.trash />}
+                aria-label="Delete draft"
+                title="Delete draft"
+                onClick={() => setConfirming(true)}
+                disabled={!hasDraft}
+              />
             </>
           )}
         </div>
         <div className="bp-seg" role="tablist" aria-label="Editor mode">
-          <button type="button" role="tab" aria-selected={!preview}
-            className={`bp-seg__btn ${!preview ? "is-active" : ""}`} onClick={() => setPreview(false)}>Write</button>
-          <button type="button" role="tab" aria-selected={preview}
-            className={`bp-seg__btn ${preview ? "is-active" : ""}`} onClick={() => setPreview(true)}>Preview</button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!preview}
+            className={`bp-seg__btn ${!preview ? "is-active" : ""}`}
+            onClick={() => setPreview(false)}
+          >
+            Write
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={preview}
+            className={`bp-seg__btn ${preview ? "is-active" : ""}`}
+            onClick={() => setPreview(true)}
+          >
+            Preview
+          </button>
         </div>
       </div>
       <div className="bp-canvas">
         {preview ? (
-          value.trim()
-            ? <div className="bp-canvas__preview" dangerouslySetInnerHTML={{ __html: renderMarkdown(value) }} />
-            : <div className="bp-canvas__preview bp-canvas__preview--empty">Nothing to preview yet.</div>
+          value.trim() ? (
+            <div
+              className="bp-canvas__preview"
+              dangerouslySetInnerHTML={{ __html: renderMarkdown(value) }}
+            />
+          ) : (
+            <div className="bp-canvas__preview bp-canvas__preview--empty">
+              Nothing to preview yet.
+            </div>
+          )
         ) : (
           <>
-            <label htmlFor="bp-draft-text" className="sr-only">Draft canvas</label>
-            <textarea id="bp-draft-text" ref={textareaRef} className="bp-canvas__input" value={value}
-              onChange={(e) => onChange(e.target.value)} spellCheck="true"
-              placeholder="Start typing, or insert board insights above to drop them in instantly." />
+            <label htmlFor="bp-draft-text" className="sr-only">
+              Draft canvas
+            </label>
+            <textarea
+              id="bp-draft-text"
+              ref={textareaRef}
+              className="bp-canvas__input"
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              spellCheck="true"
+              placeholder="Start typing, or insert board insights above to drop them in instantly."
+            />
           </>
         )}
         <div className="bp-canvas__foot">
-          <span className="bp-canvas__hint">Use <kbd>**bold**</kbd> and <kbd>-</kbd> for lists</span>
-          <span className="bp-canvas__count">{words} {words === 1 ? "word" : "words"}</span>
+          <span className="bp-canvas__hint">
+            Use <kbd>**bold**</kbd> and <kbd>-</kbd> for lists
+          </span>
+          <span className="bp-canvas__count">
+            {words} {words === 1 ? "word" : "words"}
+          </span>
         </div>
       </div>
     </section>
@@ -337,59 +661,100 @@ export default function BoardbriefPanel() {
   const loadInsights = useCallback(() => {
     setInsightsStatus("loading");
     fetchStructuredInsights()
-      .then((d) => { setInsights(d); setInsightsStatus("ready"); })
+      .then((d) => {
+        setInsights(d);
+        setInsightsStatus("ready");
+      })
       .catch(() => setInsightsStatus("error"));
   }, []);
-  useEffect(() => { loadInsights(); }, [loadInsights]);
+  useEffect(() => {
+    loadInsights();
+  }, [loadInsights]);
 
-  const subtitle = listId && mode !== "board" ? SUBTITLES.list : SUBTITLES[mode] || SUBTITLES.list;
+  const subtitle =
+    listId && mode !== "board"
+      ? SUBTITLES.list
+      : SUBTITLES[mode] || SUBTITLES.list;
   const setOk = (message) => setStatus({ message, kind: "ok" });
   const setErr = (message) => setStatus({ message, kind: "error" });
   const setInfo = (message) => setStatus({ message, kind: "info" });
 
   useEffect(() => {
     let alive = true;
-    loadDraft().then((saved) => { if (alive && saved) setText(saved); });
-    return () => { alive = false; };
+    loadDraft().then((saved) => {
+      if (alive && saved) setText(saved);
+    });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   const handleInsert = (markdown) => {
     const ta = textareaRef.current;
-    if (!ta) { setText((p) => p + markdown); }
-    else {
+    if (!ta) {
+      setText((p) => p + markdown);
+    } else {
       const s = ta.selectionStart ?? ta.value.length;
       const e = ta.selectionEnd ?? ta.value.length;
       setText(ta.value.slice(0, s) + markdown + ta.value.slice(e));
-      requestAnimationFrame(() => { const caret = s + markdown.length; ta.focus(); ta.setSelectionRange(caret, caret); });
+      requestAnimationFrame(() => {
+        const caret = s + markdown.length;
+        ta.focus();
+        ta.setSelectionRange(caret, caret);
+      });
     }
     setOk("Inserted board insights.");
   };
 
-  const handleInsertInsights = () => { if (insights) handleInsert(insightsToMarkdown(insights)); };
-  const canInsert = insightsStatus === "ready" && insights && insights.total > 0;
+  const handleInsertInsights = () => {
+    if (insights) handleInsert(insightsToMarkdown(insights));
+  };
+  const canInsert =
+    insightsStatus === "ready" && insights && insights.total > 0;
 
   const handleSave = async () => {
-    setSaving(true); setInfo("Saving draft…");
+    setSaving(true);
+    setInfo("Saving draft…");
     try {
       const where = await saveDraft(text);
-      setOk(where === "local" ? "Saved locally (preview mode)." : "Draft saved.");
-    } catch (err) { setErr("Couldn't save draft: " + (err?.message || "unknown error")); }
-    finally { setSaving(false); }
+      setOk(
+        where === "local" ? "Saved locally (preview mode)." : "Draft saved.",
+      );
+    } catch (err) {
+      setErr("Couldn't save draft: " + (err?.message || "unknown error"));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSend = async () => {
-    if (!text.trim()) { setErr("Write a draft before sending."); return; }
-    setSending(true); setInfo("Sending to board…");
+    if (!text.trim()) {
+      setErr("Write a draft before sending.");
+      return;
+    }
+    setSending(true);
+    setInfo("Sending to board…");
     try {
       const result = await sendToBoard(text);
-      setOk(result === "preview" ? "Sent (preview mode — no live Trello)." : "Posted to board.");
-    } catch (err) { setErr("Couldn't send: " + (err?.message || "unknown error")); }
-    finally { setSending(false); }
+      setOk(
+        result === "preview"
+          ? "Sent (preview mode — no live Trello)."
+          : "Posted to board.",
+      );
+    } catch (err) {
+      setErr("Couldn't send: " + (err?.message || "unknown error"));
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleClear = async () => {
     setText("");
-    try { await saveDraft(""); } catch { /* ignore */ }
+    try {
+      await saveDraft("");
+    } catch {
+      /* ignore */
+    }
     setInfo("Draft deleted.");
   };
 
@@ -399,30 +764,59 @@ export default function BoardbriefPanel() {
     <div className="bp-panel">
       <header className="bp-header">
         <div className="bp-brand">
-          <span className="bp-brand__mark"><Icon.brief /></span>
-          <div className="bp-brand__text"><h1>Board Brief</h1><p>{subtitle}</p></div>
+          <span className="bp-brand__mark">
+            <Icon.brief />
+          </span>
+          <div className="bp-brand__text">
+            <h1>Board Brief</h1>
+            <p>{subtitle}</p>
+          </div>
         </div>
         <div className="bp-header__actions">
-          <Badge variant={t ? "ok" : "neutral"} dot>{t ? "Connected" : "Preview"}</Badge>
+          <Badge variant={t ? "ok" : "neutral"} dot>
+            {t ? "Connected" : "Preview"}
+          </Badge>
         </div>
       </header>
 
       <div className="bp-panel__body">
-        <BoardInsights status={insightsStatus} data={insights} onRetry={loadInsights} />
+        <BoardInsights
+          status={insightsStatus}
+          data={insights}
+          onRetry={loadInsights}
+        />
         <MarkdownCanvas
-          value={text} onChange={setText} textareaRef={textareaRef}
-          onInsert={handleInsertInsights} canInsert={canInsert}
-          onClear={handleClear} hasDraft={text.trim().length > 0}
+          value={text}
+          onChange={setText}
+          textareaRef={textareaRef}
+          onInsert={handleInsertInsights}
+          canInsert={canInsert}
+          onClear={handleClear}
+          hasDraft={text.trim().length > 0}
         />
       </div>
 
       <footer className="bp-footer">
-        <span className={`bp-status bp-status--${status.kind || "idle"}`} role="status" aria-live="polite">
-          {showStatusIcon && (status.kind === "ok" ? <Icon.check /> : <Icon.alert />)}
+        <span
+          className={`bp-status bp-status--${status.kind || "idle"}`}
+          role="status"
+          aria-live="polite"
+        >
+          {showStatusIcon &&
+            (status.kind === "ok" ? <Icon.check /> : <Icon.alert />)}
           {status.message}
         </span>
-        <Button variant="secondary" loading={saving} onClick={handleSave}>Save as draft</Button>
-        <Button variant="primary" loading={sending} icon={<Icon.send />} onClick={handleSend}>Send to board</Button>
+        <Button variant="secondary" loading={saving} onClick={handleSave}>
+          Save as draft
+        </Button>
+        <Button
+          variant="primary"
+          loading={sending}
+          icon={<Icon.send />}
+          onClick={handleSend}
+        >
+          Send to board
+        </Button>
       </footer>
     </div>
   );
