@@ -1,6 +1,265 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { t, mode, listId } from "../trello";
-import { fetchBoardInsights, saveDraft, loadDraft, sendToBoard } from "../utils/trelloApi";
+import { saveDraft, loadDraft, sendToBoard } from "../utils/trelloApi";
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Board insights — computed from live Trello data (no AI).
+   Status (Completed / In progress / Blocked) is inferred from list names and
+   labels, since Trello has no native status. Tweak the keyword rules below.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+const DONE_RE = /\b(done|complete|completed|shipped|resolved|closed|archive)\b/i;
+const PROGRESS_RE = /\b(progress|doing|active|wip|working|in review|review|dev)\b/i;
+const BLOCK_RE = /block/i;
+
+const SAMPLE = {
+  boardName: "My Trello board", listName: null,
+  total: 24, completed: 8, inProgress: 6, blocked: 2,
+  overdue: 3, dueToday: 1, unassigned: 4, noDueDate: 5,
+  warnings: [
+    { key: "overdue", label: "overdue", count: 3, tone: "warning" },
+    { key: "blocked", label: "blocked", count: 2, tone: "warning" },
+    { key: "unassigned", label: "without an assignee", count: 4, tone: "caution" },
+    { key: "noDueDate", label: "without a due date", count: 5, tone: "caution" },
+  ],
+};
+
+const sameDay = (a, b) =>
+  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+async function fetchStructuredInsights() {
+  if (!t) return { ...SAMPLE };
+
+  const [board, cards, lists, currentList] = await Promise.all([
+    t.board("name").catch(() => ({ name: "this board" })),
+    t.cards("all").catch(() => []),
+    t.lists("all").catch(() => []),
+    mode === "board" || !listId ? Promise.resolve(null) : t.list("all").catch(() => null),
+  ]);
+
+  const listName = {};
+  (lists || []).forEach((l) => { listName[l.id] = l.name || ""; });
+
+  const now = new Date();
+  const nowMs = now.getTime();
+  const open = (cards || []).filter((c) => !c.closed);
+
+  let completed = 0, inProgress = 0, blocked = 0, overdue = 0, dueToday = 0, unassigned = 0, noDueDate = 0;
+
+  for (const c of open) {
+    const lname = listName[c.idList] || "";
+    const labels = c.labels || [];
+    const isDone = c.dueComplete || DONE_RE.test(lname);
+    const isBlocked = BLOCK_RE.test(lname) || labels.some((l) => l.name && BLOCK_RE.test(l.name));
+    if (isDone) completed++;
+    if (isBlocked) blocked++;
+    if (!isDone && PROGRESS_RE.test(lname)) inProgress++;
+    if (!c.idMembers || c.idMembers.length === 0) unassigned++;
+    if (!c.due) {
+      noDueDate++;
+    } else if (!c.dueComplete) {
+      const due = new Date(c.due);
+      if (due.getTime() < nowMs) overdue++;
+      else if (sameDay(due, now)) dueToday++;
+    }
+  }
+
+  const warnings = [
+    { key: "overdue", label: "overdue", count: overdue, tone: "warning" },
+    { key: "blocked", label: "blocked", count: blocked, tone: "warning" },
+    { key: "dueToday", label: "due today", count: dueToday, tone: "caution" },
+    { key: "unassigned", label: "without an assignee", count: unassigned, tone: "caution" },
+    { key: "noDueDate", label: "without a due date", count: noDueDate, tone: "caution" },
+  ].filter((w) => w.count > 0);
+
+  return {
+    boardName: board?.name || "this board", listName: currentList?.name || null,
+    total: open.length, completed, inProgress, blocked, overdue, dueToday, unassigned, noDueDate, warnings,
+  };
+}
+
+function insightsToMarkdown(d) {
+  const lines = [`### Board insights — ${d.boardName}`];
+  if (d.listName) lines.push(`_List: ${d.listName}_`);
+  lines.push(
+    "", "**Overview**",
+    `- Total cards: **${d.total}**`, `- Completed: **${d.completed}**`,
+    `- In progress: **${d.inProgress}**`, `- Blocked: **${d.blocked}**`,
+    "", "**Timing**",
+    `- Overdue: **${d.overdue}**`, `- Due today: **${d.dueToday}**`, `- No due date: **${d.noDueDate}**`,
+    "", "**Ownership**", `- Unassigned: **${d.unassigned}**`,
+  );
+  if (d.warnings?.length) {
+    lines.push("", "**Needs attention**");
+    d.warnings.forEach((w) => lines.push(`- ${w.count} ${w.label}`));
+  }
+  return lines.join("\n") + "\n\n";
+}
+
+/* ── Icons ────────────────────────────────────────────────────────────── */
+const Icon = {
+  brief: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3.5C6 2.67157 6.67157 2 7.5 2H16.5C17.3284 2 18 2.67157 18 3.5V20.5C18 21.3284 17.3284 22 16.5 22H7.5C6.67157 22 6 21.3284 6 20.5V3.5Z" stroke="#241705" strokeWidth="1.6" /><path d="M9 7H15M9 11H15M9 15H12.5" stroke="#241705" strokeWidth="1.6" strokeLinecap="round" /></svg>),
+  close: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6L18 18M6 18L18 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>),
+  sparkle: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3L13.9 7.6L18.5 9L13.9 10.9L12 15L10.1 10.9L5.5 9L10.1 7.6L12 3Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>),
+  plus: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5V19M5 12H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>),
+  warn: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3L21 19H3L12 3Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M12 9V13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /><circle cx="12" cy="16" r="1" fill="currentColor" /></svg>),
+  md: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" /><path d="M6.5 15V9L9.5 12.5L12.5 9V15M15.5 9V15L18 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>),
+  check: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 13L9 17L19 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>),
+  alert: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.7" /><path d="M12 8V13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /><circle cx="12" cy="16" r="1" fill="currentColor" /></svg>),
+  send: () => (<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12L20 4L13 20L11 13L4 12Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>),
+};
+
+/* ── Reusable primitives ──────────────────────────────────────────────── */
+const Badge = ({ variant = "neutral", dot, children }) => (
+  <span className={`bp-badge bp-badge--${variant}`}>{dot && <span className="bp-badge__dot" />}{children}</span>
+);
+
+function Button({ variant = "secondary", loading = false, icon = null, children, className = "", type = "button", ...rest }) {
+  const iconOnly = variant === "icon" || variant === "icon-danger";
+  return (
+    <button type={type} className={`bp-btn bp-btn--${variant} ${className}`} disabled={loading || rest.disabled} aria-busy={loading || undefined} {...rest}>
+      {loading && !iconOnly ? <span className="bp-spinner" aria-hidden="true" /> : icon}
+      {!iconOnly && children}
+    </button>
+  );
+}
+
+const Skeleton = ({ width = "100%", height = 14, radius = 6, style = {} }) => (
+  <span className="bp-skeleton" style={{ width, height, borderRadius: radius, ...style }} aria-hidden="true" />
+);
+
+/* ── Section pieces ───────────────────────────────────────────────────── */
+const SummaryCard = ({ label, value, tone = "neutral", index = 0 }) => (
+  <div className="bp-summary" style={{ animationDelay: `${index * 45}ms` }}>
+    <div className="bp-summary__label">{label}</div>
+    <div className={`bp-summary__value bp-summary__value--${tone}`}>{value}</div>
+  </div>
+);
+
+const WarningCard = ({ title, warnings = [] }) => (
+  <div className="bp-warning" role="status">
+    <span className="bp-warning__icon"><Icon.warn /></span>
+    <div className="bp-warning__body">
+      <p className="bp-warning__title">{title}</p>
+      <ul className="bp-warning__chips">
+        {warnings.map((w) => (
+          <li key={w.key} className={`bp-chip bp-chip--${w.tone || "warning"}`}><strong>{w.count}</strong> {w.label}</li>
+        ))}
+      </ul>
+    </div>
+  </div>
+);
+
+const STAT_FIELDS = [
+  { key: "total", label: "Total cards", tone: "neutral" },
+  { key: "completed", label: "Completed", tone: "good" },
+  { key: "inProgress", label: "In progress", tone: "neutral" },
+  { key: "blocked", label: "Blocked", tone: "warning" },
+  { key: "overdue", label: "Overdue", tone: "warning" },
+  { key: "dueToday", label: "Due today", tone: "caution" },
+  { key: "unassigned", label: "Unassigned", tone: "caution" },
+  { key: "noDueDate", label: "No due date", tone: "caution" },
+];
+
+function BoardInsights({ onInsert }) {
+  const [status, setStatus] = useState("loading"); // loading | ready | error
+  const [data, setData] = useState(null);
+
+  const load = useCallback(() => {
+    setStatus("loading");
+    fetchStructuredInsights().then((d) => { setData(d); setStatus("ready"); }).catch(() => setStatus("error"));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const isEmpty = status === "ready" && data && data.total === 0;
+
+  return (
+    <section className="bp-section" aria-labelledby="bp-insights-label">
+      <div className="bp-section__head">
+        <span className="bp-section__label" id="bp-insights-label"><Icon.sparkle />Board insights</span>
+        {status === "ready" && !isEmpty && (
+          <Button variant="ghost" icon={<Icon.plus />} onClick={() => data && onInsert(insightsToMarkdown(data))}>Insert into draft</Button>
+        )}
+      </div>
+
+      {status === "loading" && (
+        <>
+          <div className="bp-stat-grid" aria-hidden="true">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div className="bp-summary bp-summary--skeleton" key={i}>
+                <Skeleton width={64} height={11} /><Skeleton width={34} height={22} style={{ marginTop: 8 }} />
+              </div>
+            ))}
+          </div>
+          <Skeleton width="100%" height={64} radius={12} style={{ marginTop: 10 }} />
+          <span className="sr-only" role="status">Analyzing board…</span>
+        </>
+      )}
+
+      {status === "error" && (
+        <div className="bp-insights-error" role="alert">
+          <p>Couldn’t analyze this board.</p>
+          <Button variant="ghost" onClick={load}>Try again</Button>
+        </div>
+      )}
+
+      {isEmpty && (
+        <div className="bp-empty">
+          <p className="bp-empty__title">No cards to analyze yet</p>
+          <p className="bp-empty__desc">Add cards to this board and the stats will appear here.</p>
+        </div>
+      )}
+
+      {status === "ready" && !isEmpty && data && (
+        <>
+          <div className="bp-stat-grid">
+            {STAT_FIELDS.map((f, i) => <SummaryCard key={f.key} label={f.label} value={data[f.key]} tone={f.tone} index={i} />)}
+          </div>
+          {data.warnings?.length > 0 && (
+            <WarningCard title={`${data.warnings.reduce((n, w) => n + w.count, 0)} items need attention`} warnings={data.warnings} />
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+const MIN_H = 150, MAX_H = 320;
+const countWords = (s) => { const x = s.trim(); return x ? x.split(/\s+/).length : 0; };
+
+function MarkdownCanvas({ value, onChange, textareaRef }) {
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(Math.max(el.scrollHeight, MIN_H), MAX_H) + "px";
+    el.style.overflowY = el.scrollHeight > MAX_H ? "auto" : "hidden";
+  }, [value, textareaRef]);
+
+  const words = countWords(value);
+  return (
+    <section className="bp-section" aria-labelledby="bp-canvas-label">
+      <div className="bp-section__head">
+        <span className="bp-canvas-label" id="bp-canvas-label">Draft canvas</span>
+        <span className="bp-md-badge"><Icon.md />Markdown enabled</span>
+      </div>
+      <div className="bp-canvas">
+        <label htmlFor="bp-draft-text" className="sr-only">Draft canvas</label>
+        <textarea id="bp-draft-text" ref={textareaRef} className="bp-canvas__input" value={value}
+          onChange={(e) => onChange(e.target.value)} spellCheck="true"
+          placeholder="Start typing, or insert board insights above to drop them in instantly." />
+        <div className="bp-canvas__foot">
+          <span className="bp-canvas__hint">Use <kbd>**bold**</kbd> and <kbd>-</kbd> for lists</span>
+          <span className="bp-canvas__count">{words} {words === 1 ? "word" : "words"}</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Orchestrator
+   ══════════════════════════════════════════════════════════════════════════ */
 
 const SUBTITLES = {
   card: "Draft an update for this card",
@@ -8,191 +267,84 @@ const SUBTITLES = {
   list: "Draft an update for this list",
 };
 
-function wordCount(text) {
-  const trimmed = text.trim();
-  return trimmed.length === 0 ? 0 : trimmed.split(/\s+/).length;
-}
-
-export default function BoardbriefPanel({ onClose }) {
+export default function BoardbriefPanel() {
   const [text, setText] = useState("");
-  const [status, setStatus] = useState({ message: "", kind: "" });
-  const [inserting, setInserting] = useState(false);
+  const [status, setStatus] = useState({ message: "", kind: "idle" });
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
   const textareaRef = useRef(null);
 
   const subtitle = listId && mode !== "board" ? SUBTITLES.list : SUBTITLES[mode] || SUBTITLES.list;
-  const setOk = (m) => setStatus({ message: m, kind: "ok" });
-  const setErr = (m) => setStatus({ message: m, kind: "error" });
-  const setInfo = (m) => setStatus({ message: m, kind: "" });
+  const setOk = (message) => setStatus({ message, kind: "ok" });
+  const setErr = (message) => setStatus({ message, kind: "error" });
+  const setInfo = (message) => setStatus({ message, kind: "info" });
 
-  // Restore any previously saved draft for this list/board on mount.
   useEffect(() => {
     let alive = true;
-    loadDraft().then((saved) => {
-      if (alive && saved) setText(saved);
-    });
-    return () => {
-      alive = false;
-    };
+    loadDraft().then((saved) => { if (alive && saved) setText(saved); });
+    return () => { alive = false; };
   }, []);
 
-  const insertAtCursor = (snippet) => {
+  const handleInsert = (markdown) => {
     const ta = textareaRef.current;
-    if (!ta) {
-      setText((prev) => prev + snippet);
-      return;
+    if (!ta) { setText((p) => p + markdown); }
+    else {
+      const s = ta.selectionStart ?? ta.value.length;
+      const e = ta.selectionEnd ?? ta.value.length;
+      setText(ta.value.slice(0, s) + markdown + ta.value.slice(e));
+      requestAnimationFrame(() => { const caret = s + markdown.length; ta.focus(); ta.setSelectionRange(caret, caret); });
     }
-    const start = ta.selectionStart ?? ta.value.length;
-    const end = ta.selectionEnd ?? ta.value.length;
-    const next = ta.value.slice(0, start) + snippet + ta.value.slice(end);
-    setText(next);
-    requestAnimationFrame(() => {
-      const caret = start + snippet.length;
-      ta.focus();
-      ta.setSelectionRange(caret, caret);
-    });
-  };
-
-  const handleInsert = async () => {
-    setInserting(true);
-    setInfo("Pulling board insights…");
-    try {
-      const block = await fetchBoardInsights();
-      insertAtCursor(block);
-      setOk("Inserted board insights.");
-    } catch (err) {
-      setErr("Couldn't load board insights: " + (err?.message || "unknown error"));
-    } finally {
-      setInserting(false);
-    }
-  };
-
-  const handleClear = () => {
-    if (text.trim().length && !window.confirm("Clear the current draft?")) return;
-    setText("");
-    setInfo("Draft cleared.");
+    setOk("Inserted board insights.");
   };
 
   const handleSave = async () => {
-    setSaving(true);
-    setInfo("Saving draft…");
+    setSaving(true); setInfo("Saving draft…");
     try {
       const where = await saveDraft(text);
       setOk(where === "local" ? "Saved locally (preview mode)." : "Draft saved.");
-    } catch (err) {
-      setErr("Couldn't save draft: " + (err?.message || "unknown error"));
-    } finally {
-      setSaving(false);
-    }
+    } catch (err) { setErr("Couldn't save draft: " + (err?.message || "unknown error")); }
+    finally { setSaving(false); }
   };
 
   const handleSend = async () => {
-    if (!text.trim()) {
-      setErr("Write a draft before sending.");
-      return;
-    }
-    setSending(true);
-    setInfo("Sending to board…");
+    if (!text.trim()) { setErr("Write a draft before sending."); return; }
+    setSending(true); setInfo("Sending to board…");
     try {
       const result = await sendToBoard(text);
       setOk(result === "preview" ? "Sent (preview mode — no live Trello)." : "Posted to board.");
-    } catch (err) {
-      setErr("Couldn't send: " + (err?.message || "unknown error"));
-    } finally {
-      setSending(false);
-    }
+    } catch (err) { setErr("Couldn't send: " + (err?.message || "unknown error")); }
+    finally { setSending(false); }
   };
 
-  const handleClose = () => {
-    if (onClose) return onClose();
-    if (t) t.closeModal();
-  };
-
-  const count = wordCount(text);
+  const handleClose = () => { if (t) t.closeModal(); };
+  const showStatusIcon = status.kind === "ok" || status.kind === "error";
 
   return (
-    <div className="draft-view">
-      <div className="modal-header">
-        <div className="brand">
-          <div className="brand-mark">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M6 3.5C6 2.67157 6.67157 2 7.5 2H16.5C17.3284 2 18 2.67157 18 3.5V20.5C18 21.3284 17.3284 22 16.5 22H7.5C6.67157 22 6 21.3284 6 20.5V3.5Z" stroke="#241705" strokeWidth="1.6" />
-              <path d="M9 7H15M9 11H15M9 15H12.5" stroke="#241705" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-          </div>
-          <div className="brand-text">
-            <h1>Board Brief</h1>
-            <p>{subtitle}</p>
-          </div>
+    <div className="bp-panel">
+      <header className="bp-header">
+        <div className="bp-brand">
+          <span className="bp-brand__mark"><Icon.brief /></span>
+          <div className="bp-brand__text"><h1>Board Brief</h1><p>{subtitle}</p></div>
         </div>
-        <button className="close-btn" aria-label="Close" title="Close" onClick={handleClose}>
-          <svg viewBox="0 0 24 24" fill="none">
-            <path d="M6 6L18 18M6 18L18 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-        </button>
+        <div className="bp-header__actions">
+          <Badge variant={t ? "ok" : "neutral"} dot>{t ? "Connected" : "Preview"}</Badge>
+          <Button variant="icon" icon={<Icon.close />} aria-label="Close" title="Close" onClick={handleClose} />
+        </div>
+      </header>
+
+      <div className="bp-panel__body">
+        <BoardInsights onInsert={handleInsert} />
+        <MarkdownCanvas value={text} onChange={setText} textareaRef={textareaRef} />
       </div>
 
-      <div className="actions-row">
-        <span className="actions-label">Quick actions</span>
-        <div className="actions-buttons">
-          <button className="btn-insert" onClick={handleInsert} disabled={inserting}>
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M12 5V19M5 12H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-            {inserting ? "Loading…" : "Insert board insights"}
-          </button>
-          <button className="btn-icon-danger" aria-label="Clear draft" title="Clear draft" onClick={handleClear}>
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M4 7H20M9 7V4.5C9 3.67 9.67 3 10.5 3H13.5C14.33 3 15 3.67 15 4.5V7M18.5 7L17.8 18.5C17.75 19.3 17.07 20 16.26 20H7.74C6.93 20 6.25 19.3 6.2 18.5L5.5 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <div className="canvas-wrap">
-        <div className="canvas-label-row">
-          <span className="canvas-label">Draft canvas</span>
-          <span className="md-badge">
-            <svg viewBox="0 0 24 24" fill="none">
-              <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" />
-              <path d="M6.5 15V9L9.5 12.5L12.5 9V15M15.5 9V15L18 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Markdown enabled
-          </span>
-        </div>
-        <div className="canvas-box">
-          <textarea
-            ref={textareaRef}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Start typing, or insert a metric block from the left panel to drop it in instantly."
-          />
-          <div className="canvas-footer-hint">
-            <span className="hint-text">
-              Use <kbd>**bold**</kbd> and <kbd>-</kbd> for lists
-            </span>
-            <span className="word-count">
-              {count} {count === 1 ? "word" : "words"}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div className="modal-footer">
-        <span className={"status-text" + (status.kind ? " " + status.kind : "")}>
+      <footer className="bp-footer">
+        <span className={`bp-status bp-status--${status.kind || "idle"}`} role="status" aria-live="polite">
+          {showStatusIcon && (status.kind === "ok" ? <Icon.check /> : <Icon.alert />)}
           {status.message}
         </span>
-        <button className="btn-secondary" onClick={handleSave} disabled={saving}>
-          Save as draft
-        </button>
-        <button className="btn-send" onClick={handleSend} disabled={sending}>
-          <svg viewBox="0 0 24 24" fill="none">
-            <path d="M4 12L20 4L13 20L11 13L4 12Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-          </svg>
-          Send to board
-        </button>
-      </div>
+        <Button variant="secondary" loading={saving} onClick={handleSave}>Save as draft</Button>
+        <Button variant="primary" loading={sending} icon={<Icon.send />} onClick={handleSend}>Send to board</Button>
+      </footer>
     </div>
   );
 }

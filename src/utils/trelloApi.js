@@ -3,30 +3,6 @@ import { getStoredToken } from "./auth";
 
 const draftKey = () => "draft:" + (listId ? "list:" + listId : "board");
 
-// Pull live counts from the board/list this Power-Up is attached to and return
-// a markdown metrics block ready to drop into the draft.
-export async function fetchBoardInsights() {
-  if (!t) {
-    return "### Board insights\n- Open cards: **12**\n- Cards with a due date: **4**\n\n";
-  }
-
-  const [board, list, cards] = await Promise.all([
-    t.board("name"),
-    t.list("all"),
-    t.cards("all"),
-  ]);
-
-  const open = (cards || []).filter((c) => !c.closed);
-  const due = open.filter((c) => !!c.due).length;
-
-  return (
-    "### Board insights — " + board.name + "\n" +
-    "- List: **" + list.name + "**\n" +
-    "- Open cards: **" + open.length + "**\n" +
-    "- Cards with a due date: **" + due + "**\n\n"
-  );
-}
-
 export async function saveDraft(text) {
   if (!t) return "local";
   await t.set("member", "private", draftKey(), text);
