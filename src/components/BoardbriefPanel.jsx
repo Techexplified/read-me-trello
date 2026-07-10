@@ -165,12 +165,16 @@ const STAT_FIELDS = [
 function BoardInsights({ onInsert, onClear, hasDraft }) {
   const [status, setStatus] = useState("loading"); // loading | ready | error
   const [data, setData] = useState(null);
+  const [confirming, setConfirming] = useState(false);
 
   const load = useCallback(() => {
     setStatus("loading");
     fetchStructuredInsights().then((d) => { setData(d); setStatus("ready"); }).catch(() => setStatus("error"));
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  // Drop out of the confirm state if the draft empties by another path.
+  useEffect(() => { if (!hasDraft) setConfirming(false); }, [hasDraft]);
 
   const isEmpty = status === "ready" && data && data.total === 0;
 
@@ -180,8 +184,21 @@ function BoardInsights({ onInsert, onClear, hasDraft }) {
         <span className="bp-section__label" id="bp-insights-label"><Icon.sparkle />Board insights</span>
         {status === "ready" && !isEmpty && (
           <div className="bp-section__actions">
-            <Button variant="ghost" icon={<Icon.plus />} onClick={() => data && onInsert(insightsToMarkdown(data))}>Insert into draft</Button>
-            <Button variant="icon-danger" icon={<Icon.trash />} aria-label="Delete draft" title="Delete draft" onClick={onClear} disabled={!hasDraft} />
+            {confirming ? (
+              <div className="bp-confirm" role="group" aria-label="Confirm delete draft">
+                <span className="bp-confirm__text">Delete draft?</span>
+                <button type="button" className="bp-confirm__btn bp-confirm__btn--del"
+                  onClick={() => { onClear(); setConfirming(false); }} autoFocus>Delete</button>
+                <button type="button" className="bp-confirm__btn bp-confirm__btn--cancel"
+                  onClick={() => setConfirming(false)}>Cancel</button>
+              </div>
+            ) : (
+              <>
+                <Button variant="ghost" icon={<Icon.plus />} onClick={() => data && onInsert(insightsToMarkdown(data))}>Insert into draft</Button>
+                <Button variant="icon-danger" icon={<Icon.trash />} aria-label="Delete draft" title="Delete draft"
+                  onClick={() => setConfirming(true)} disabled={!hasDraft} />
+              </>
+            )}
           </div>
         )}
       </div>
@@ -367,7 +384,6 @@ export default function BoardbriefPanel() {
   };
 
   const handleClear = async () => {
-    if (text.trim() && !window.confirm("Delete the current draft? This can't be undone.")) return;
     setText("");
     try { await saveDraft(""); } catch { /* ignore */ }
     setInfo("Draft deleted.");

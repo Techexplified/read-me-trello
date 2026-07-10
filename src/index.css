@@ -476,3 +476,27 @@ html, body, #root{
   background:rgba(255,255,255,0.06); border-radius:4px; padding:1px 5px; color:var(--gold-bright);
 }
 .bp-canvas__preview .md-gap{ height:8px; }
+
+/* ── Inline delete confirm (replaces window.confirm) ──────────────────── */
+.bp-confirm{
+  display:inline-flex; align-items:center; gap:8px;
+  padding:4px 6px 4px 12px; border-radius:10px;
+  border:1px solid rgba(201,107,79,0.4); background:rgba(201,107,79,0.14);
+  animation:bp-fade-up .18s ease both;
+}
+.bp-confirm__text{ font-size:12.5px; font-weight:600; color:#F2C4B3; white-space:nowrap; }
+.bp-confirm__btn{
+  font:inherit; font-size:12px; font-weight:600; cursor:pointer;
+  padding:6px 12px; border-radius:8px; transition:filter .15s, background .15s, border-color .15s;
+}
+.bp-confirm__btn--del{
+  border:1px solid rgba(201,107,79,0.6); color:#fff;
+  background:linear-gradient(160deg, #D2795E, #B4432E);
+  box-shadow:0 6px 16px -6px rgba(201,107,79,0.6);
+}
+.bp-confirm__btn--del:hover{ filter:brightness(1.07); }
+.bp-confirm__btn--cancel{
+  border:1px solid var(--line-strong); background:rgba(255,255,255,0.04); color:#EDEBE3;
+}
+.bp-confirm__btn--cancel:hover{ background:rgba(255,255,255,0.09); }
+.bp-confirm__btn:focus-visible{ outline:2px solid var(--gold-bright); outline-offset:2px; }
