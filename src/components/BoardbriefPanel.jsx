@@ -528,6 +528,28 @@ function MarkdownCanvas({
           <span className="bp-canvas-label" id="bp-canvas-label">
             Draft canvas
           </span>
+          <div className="bp-seg" role="tablist" aria-label="Editor mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!preview}
+              className={`bp-seg__btn ${!preview ? "is-active" : ""}`}
+              onClick={() => setPreview(false)}
+            >
+              Write
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={preview}
+              className={`bp-seg__btn ${preview ? "is-active" : ""}`}
+              onClick={() => setPreview(true)}
+            >
+              Preview
+            </button>
+          </div>
+        </div>
+        <div className="bp-section__actions">
           {confirming ? (
             <div
               className="bp-confirm"
@@ -574,26 +596,6 @@ function MarkdownCanvas({
               />
             </>
           )}
-        </div>
-        <div className="bp-seg" role="tablist" aria-label="Editor mode">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!preview}
-            className={`bp-seg__btn ${!preview ? "is-active" : ""}`}
-            onClick={() => setPreview(false)}
-          >
-            Write
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={preview}
-            className={`bp-seg__btn ${preview ? "is-active" : ""}`}
-            onClick={() => setPreview(true)}
-          >
-            Preview
-          </button>
         </div>
       </div>
       <div className="bp-canvas">
