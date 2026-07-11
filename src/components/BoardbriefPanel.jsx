@@ -15,6 +15,7 @@ import {
   inboxFor,
   getReadAt,
   markInboxRead,
+  fetchBriefText,
 } from "../utils/trelloApi";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -1058,10 +1059,13 @@ function timeAgo(ts) {
   return new Date(ts).toLocaleDateString();
 }
 
-const firstLine = (text = "") =>
-  text
+// Briefs in shared storage are lightweight pointers — they carry a short
+// `preview`, not the full body (Trello caps plugin data at 8KB). The body is
+// fetched on demand from the Trello comment.
+const briefTitle = (b) =>
+  (b.preview || "")
     .split("\n")
-    .map((l) => l.replace(/^#+\s*/, "").trim())
+    .map((l) => l.trim())
     .find(Boolean) || "Untitled brief";
 
 function InboxView({
@@ -1078,6 +1082,26 @@ function InboxView({
 }) {
   const list = tab === "inbox" ? briefs : sentBriefs;
   const selected = list.find((b) => b.id === selectedId) || list[0] || null;
+
+  // Shared storage only holds a pointer; pull the full body from the Trello
+  // comment when a brief is selected.
+  const [body, setBody] = useState({ status: "idle", text: "" });
+  useEffect(() => {
+    if (!selected) return;
+    let alive = true;
+    setBody({ status: "loading", text: "" });
+    fetchBriefText(selected.actionId)
+      .then((text) => {
+        if (!alive) return;
+        setBody({ status: "ready", text: text || selected.preview || "" });
+      })
+      .catch(() => {
+        if (alive) setBody({ status: "error", text: "" });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [selected]);
 
   return (
     <>
@@ -1135,7 +1159,7 @@ function InboxView({
                   className={`bp-note ${selected && selected.id === b.id ? "is-active" : ""}`}
                   onClick={() => onSelect(b.id)}
                 >
-                  <span className="bp-note__title">{firstLine(b.text)}</span>
+                  <span className="bp-note__title">{briefTitle(b)}</span>
                   <span className="bp-note__meta">
                     <span className="bp-note__time">{timeAgo(b.sentAt)}</span>
                     <span className="bp-note__by">
@@ -1162,7 +1186,7 @@ function InboxView({
             <>
               <div className="bp-brief-head">
                 <div>
-                  <h2 className="bp-brief-title">{firstLine(selected.text)}</h2>
+                  <h2 className="bp-brief-title">{briefTitle(selected)}</h2>
                   <p className="bp-brief-sub">
                     {new Date(selected.sentAt).toLocaleTimeString([], {
                       hour: "2-digit",
@@ -1183,11 +1207,31 @@ function InboxView({
               </div>
 
               <div className="bp-brief-body">
-                <div
-                  dangerouslySetInnerHTML={{
-                    __html: renderMarkdown(selected.text),
-                  }}
-                />
+                {body.status === "loading" && (
+                  <>
+                    <Skeleton width="90%" height={12} />
+                    <Skeleton
+                      width="75%"
+                      height={12}
+                      style={{ marginTop: 10 }}
+                    />
+                    <Skeleton
+                      width="82%"
+                      height={12}
+                      style={{ marginTop: 10 }}
+                    />
+                  </>
+                )}
+                {body.status === "error" && (
+                  <p style={{ color: "#F2A18F" }}>Couldn’t load this brief.</p>
+                )}
+                {body.status === "ready" && (
+                  <div
+                    dangerouslySetInnerHTML={{
+                      __html: renderMarkdown(body.text),
+                    }}
+                  />
+                )}
               </div>
 
               {tab === "sent" && (
@@ -1423,9 +1467,20 @@ export default function BoardbriefPanel() {
     setSent(null);
     setView("draft");
   };
-  const handleOpenEntry = (entry) => {
-    setSent(entry);
+  // Stored briefs are pointers — pull the body from the Trello comment before
+  // handing it to the editor.
+  const handleOpenEntry = async (entry) => {
     setView("draft");
+    setSent({ ...entry, text: entry.preview || "" });
+    try {
+      const full = await fetchBriefText(entry.actionId);
+      if (full)
+        setSent((prev) =>
+          prev && prev.id === entry.id ? { ...prev, text: full } : prev,
+        );
+    } catch {
+      /* keep the preview as a fallback */
+    }
   };
   const handleDeleteEntry = async (id) => {
     setBriefs(await deleteBrief(id));

@@ -147,45 +147,117 @@ export async function updateSentBrief(actionId, text, usernames) {
 
 const BRIEFS_KEY = "briefs";
 const READ_KEY = "briefsReadAt";
-const BRIEF_LIMIT = 50;
+// Trello caps each plugin-data entry at 8192 characters. We therefore store
+// only a lightweight POINTER per brief — never the full text. The body already
+// lives (unbounded) in the Trello card comment we post, so readers fetch it on
+// demand via fetchBriefText(). Keeps each entry ~200 chars instead of thousands.
+const BRIEF_LIMIT = 15;
+const PREVIEW_CHARS = 60;
+const MAX_PLUGINDATA = 8000; // headroom under Trello's 8192 limit
 const LOCAL_BRIEFS_KEY = "boardbrief_briefs";
+
+// Strip a brief to the smallest useful pointer. Keys are terse because every
+// byte counts against Trello's 8192-char plugin-data cap; `id` doubles as the
+// comment's actionId (they're the same value), so we don't store it twice.
+function toPointer(entry) {
+  return {
+    i: entry.id,                                        // == actionId
+    p: (entry.text || "").replace(/[#*_`>\-]/g, "").trim().slice(0, PREVIEW_CHARS),
+    s: entry.sender ? [entry.sender.id, entry.sender.fullName] : null,
+    r: (entry.recipients || []).map((m) => [m.id, m.fullName, m.initials]),
+    t: entry.sentAt,
+    e: entry.editedAt || null,
+  };
+}
+
+// Expand a stored pointer back into the shape the UI expects.
+function fromPointer(p) {
+  return {
+    id: p.i,
+    actionId: p.i,
+    preview: p.p || "",
+    sender: p.s ? { id: p.s[0], fullName: p.s[1] } : null,
+    recipients: (p.r || []).map((m) => ({ id: m[0], fullName: m[1], initials: m[2] })),
+    sentAt: p.t,
+    editedAt: p.e || null,
+  };
+}
 
 export async function loadBriefs() {
   if (!t) {
-    try { return JSON.parse(localStorage.getItem(LOCAL_BRIEFS_KEY) || "[]"); }
-    catch { return []; }
+    try {
+      const raw = JSON.parse(localStorage.getItem(LOCAL_BRIEFS_KEY) || "[]");
+      return raw.map(fromPointer);
+    } catch { return []; }
   }
   try {
     const list = await t.get("board", "shared", BRIEFS_KEY);
-    return Array.isArray(list) ? list : [];
+    return Array.isArray(list) ? list.map(fromPointer) : [];
   } catch {
     return [];
   }
 }
 
+// Takes UI-shaped briefs, persists compressed pointers, returns UI-shaped.
 async function writeBriefs(list) {
-  const trimmed = list.slice(0, BRIEF_LIMIT);
-  if (!t) {
-    try { localStorage.setItem(LOCAL_BRIEFS_KEY, JSON.stringify(trimmed)); } catch { /* ignore */ }
-    return trimmed;
+  let packed = list.slice(0, BRIEF_LIMIT).map((b) => (b.i ? b : toPointer(b)));
+
+  // Hard guard: drop the oldest until we're safely under Trello's 8192 cap, so a
+  // long recipient list can never wedge the Power-Up into an unsavable state.
+  while (packed.length > 1 && JSON.stringify(packed).length > MAX_PLUGINDATA) {
+    packed = packed.slice(0, -1);
   }
-  await t.set("board", "shared", BRIEFS_KEY, trimmed);
-  return trimmed;
+
+  if (!t) {
+    try { localStorage.setItem(LOCAL_BRIEFS_KEY, JSON.stringify(packed)); } catch { /* ignore */ }
+    return packed.map(fromPointer);
+  }
+  await t.set("board", "shared", BRIEFS_KEY, packed);
+  return packed.map(fromPointer);
 }
 
 export async function addBrief(entry) {
   const list = await loadBriefs();
-  return writeBriefs([entry, ...list]);
+  return writeBriefs([toPointer(entry), ...list.map(toPointer)]);
 }
 
+// The full brief body lives in the Trello comment, not in plugin storage.
+// Fetch it on demand, stripping the leading @mentions line we prepend on send.
+export async function fetchBriefText(actionId) {
+  if (!t || !actionId || actionId === "preview") return null;
+  const token = getStoredToken();
+  if (!token) throw new Error("Not authorized yet — sign in with Trello first");
+
+  const url =
+    "https://api.trello.com/1/actions/" + actionId +
+    "?fields=data" +
+    "&token=" + encodeURIComponent(token) +
+    "&key=" + encodeURIComponent(TRELLO_API_KEY);
+
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Trello API returned " + res.status);
+  const json = await res.json();
+  const raw = (json && json.data && json.data.text) || "";
+  return raw.replace(/^(@\S+\s*)+\n+/, "");
+}
+
+// The text itself is updated in the Trello comment (updateSentBrief); here we
+// only refresh the pointer's preview + editedAt stamp.
 export async function updateBrief(id, text) {
   const list = await loadBriefs();
-  return writeBriefs(list.map((e) => (e.id === id ? { ...e, text, editedAt: Date.now() } : e)));
+  const preview = (text || "").replace(/[#*_`>\-]/g, "").trim().slice(0, PREVIEW_CHARS);
+  return writeBriefs(
+    list.map((e) =>
+      e.id === id
+        ? toPointer({ ...e, text: preview, editedAt: Date.now() })
+        : toPointer(e)
+    )
+  );
 }
 
 export async function deleteBrief(id) {
   const list = await loadBriefs();
-  return writeBriefs(list.filter((e) => e.id !== id));
+  return writeBriefs(list.filter((e) => e.id !== id).map(toPointer));
 }
 
 // Who am I? Used to split "sent by me" from "received by me".
