@@ -52,7 +52,10 @@
               : b.sender
               ? b.sender.id
               : null;
-            var notMine = senderId !== meId;
+            // If the sender is unknown, don't light up the badge for everyone —
+            // a missing sender previously made `senderId !== meId` true even for
+            // the person who sent it, so they'd notify themselves permanently.
+            var notMine = senderId !== null && senderId !== meId;
 
             var sentAt = b.t || b.sentAt || 0;
 
