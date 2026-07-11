@@ -145,23 +145,31 @@
           // the user reloading the page. We show it on the first card only, so
           // the board isn't littered with duplicate indicators.
           "card-badges": function (t) {
-            return Promise.all([unreadCount(t), t.cards("id")]).then(function (res) {
-              var unread = res[0];
-              var cards = res[1] || [];
-              if (!unread) return [];
+            return Promise.all([unreadCount(t), t.cards("id"), t.card("id")]).then(
+              function (res) {
+                var unread = res[0];
+                var cards = res[1] || [];
+                var card = res[2];
 
-              return t.card("id").then(function (card) {
-                // Only badge the first card on the board.
-                if (!cards.length || cards[0].id !== card.id) return [];
+                // Only badge the first card on the board, so the indicator isn't
+                // duplicated across every card.
+                if (!cards.length || !card || cards[0].id !== card.id) return [];
+
+                // IMPORTANT: always return a badge object, even at zero.
+                // `refresh` is a property OF a badge — if we return [] when the
+                // count is 0, there's no badge left to carry the refresh timer,
+                // so Trello stops re-running this handler and the last badge is
+                // frozen on screen forever. Returning a badge with no text keeps
+                // the timer alive and renders nothing.
                 return [
                   {
-                    text: "BoardBrief: " + unread + " new",
-                    color: "red",
-                    refresh: 20, // seconds — Trello re-runs this handler
+                    text: unread > 0 ? "BoardBrief: " + unread + " new" : "",
+                    color: unread > 0 ? "red" : null,
+                    refresh: 10, // seconds — Trello re-runs this handler
                   },
                 ];
-              });
-            });
+              }
+            );
           },
 
           // ── List-level action ─────────────────────────────────────────────
