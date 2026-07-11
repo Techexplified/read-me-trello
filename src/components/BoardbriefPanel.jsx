@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { t, mode, listId } from "../trello";
+import { t, mode, listId, initialView } from "../trello";
 import {
   saveDraft,
   loadDraft,
@@ -7,10 +7,14 @@ import {
   fetchBoardMembers,
   sendSummaryToMembers,
   updateSentBrief,
-  loadHistory,
-  addHistoryEntry,
-  updateHistoryEntry,
-  deleteHistoryEntry,
+  loadBriefs,
+  addBrief,
+  updateBrief,
+  deleteBrief,
+  currentMember,
+  inboxFor,
+  getReadAt,
+  markInboxRead,
 } from "../utils/trelloApi";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -1060,117 +1064,150 @@ const firstLine = (text = "") =>
     .map((l) => l.replace(/^#+\s*/, "").trim())
     .find(Boolean) || "Untitled brief";
 
-function HistoryView({ entries, status, onOpen, onDelete, onBack }) {
-  const [confirmId, setConfirmId] = useState(null);
+function InboxView({
+  briefs,
+  sentBriefs,
+  status,
+  tab,
+  onTab,
+  selectedId,
+  onSelect,
+  onOpen,
+  onDelete,
+  onBack,
+}) {
+  const list = tab === "inbox" ? briefs : sentBriefs;
+  const selected = list.find((b) => b.id === selectedId) || list[0] || null;
 
   return (
     <>
-      <div className="bp-panel__body">
-        <section className="bp-section">
-          <div className="bp-section__head">
-            <span className="bp-section__label">
-              <Icon.history />
-              Sent briefs
-            </span>
-            <Button variant="ghost" icon={<Icon.back />} onClick={onBack}>
-              Back to draft
-            </Button>
+      <div className="bp-inbox">
+        {/* Left — notification list */}
+        <aside className="bp-inbox__side">
+          <div className="bp-inbox__tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "inbox"}
+              className={`bp-seg__btn ${tab === "inbox" ? "is-active" : ""}`}
+              onClick={() => onTab("inbox")}
+            >
+              Received{briefs.length ? ` (${briefs.length})` : ""}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "sent"}
+              className={`bp-seg__btn ${tab === "sent" ? "is-active" : ""}`}
+              onClick={() => onTab("sent")}
+            >
+              Sent{sentBriefs.length ? ` (${sentBriefs.length})` : ""}
+            </button>
           </div>
 
-          {status === "loading" && (
-            <div className="bp-history">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div className="bp-hitem" key={i}>
-                  <Skeleton width="55%" height={12} />
-                  <Skeleton width="35%" height={10} style={{ marginTop: 8 }} />
+          <div className="bp-inbox__list">
+            {status === "loading" &&
+              Array.from({ length: 3 }).map((_, i) => (
+                <div className="bp-note" key={i}>
+                  <Skeleton width="70%" height={12} />
+                  <Skeleton width="45%" height={10} style={{ marginTop: 8 }} />
                 </div>
               ))}
-            </div>
-          )}
 
-          {status === "ready" && entries.length === 0 && (
-            <div className="bp-empty">
-              <p className="bp-empty__title">No briefs sent yet</p>
+            {status === "ready" && list.length === 0 && (
+              <div className="bp-empty">
+                <p className="bp-empty__title">
+                  {tab === "inbox" ? "No briefs received" : "No briefs sent"}
+                </p>
+                <p className="bp-empty__desc">
+                  {tab === "inbox"
+                    ? "Briefs teammates send you on this board will appear here."
+                    : "Briefs you send will be saved here."}
+                </p>
+              </div>
+            )}
+
+            {status === "ready" &&
+              list.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  className={`bp-note ${selected && selected.id === b.id ? "is-active" : ""}`}
+                  onClick={() => onSelect(b.id)}
+                >
+                  <span className="bp-note__title">{firstLine(b.text)}</span>
+                  <span className="bp-note__meta">
+                    <span className="bp-note__time">{timeAgo(b.sentAt)}</span>
+                    <span className="bp-note__by">
+                      {tab === "inbox"
+                        ? `Sent by: ${b.sender?.fullName || "Someone"}`
+                        : `To: ${b.recipients.map((r) => r.fullName.split(" ")[0]).join(", ")}`}
+                    </span>
+                  </span>
+                </button>
+              ))}
+          </div>
+        </aside>
+
+        {/* Right — the brief itself */}
+        <div className="bp-inbox__main">
+          {!selected ? (
+            <div className="bp-empty" style={{ margin: "auto" }}>
+              <p className="bp-empty__title">Nothing selected</p>
               <p className="bp-empty__desc">
-                Briefs you send will be saved here so you can revisit and edit
-                them.
+                Pick a brief on the left to read it.
               </p>
             </div>
-          )}
-
-          {status === "ready" && entries.length > 0 && (
-            <div className="bp-history">
-              {entries.map((e) => (
-                <div className="bp-hitem" key={e.id}>
-                  <button
-                    type="button"
-                    className="bp-hitem__main"
-                    onClick={() => onOpen(e)}
-                  >
-                    <span className="bp-hitem__title">{firstLine(e.text)}</span>
-                    <span className="bp-hitem__meta">
-                      <span className="bp-hitem__avs">
-                        {e.recipients.slice(0, 4).map((r) => (
-                          <span className="bp-recipient__av" key={r.id}>
-                            {r.initials}
-                          </span>
-                        ))}
-                        {e.recipients.length > 4 && (
-                          <span className="bp-hitem__more">
-                            +{e.recipients.length - 4}
-                          </span>
-                        )}
-                      </span>
-                      <span className="bp-hitem__time">
-                        {timeAgo(e.sentAt)}
-                        {e.editedAt ? " · edited" : ""}
-                      </span>
-                    </span>
-                  </button>
-
-                  {confirmId === e.id ? (
-                    <div className="bp-confirm">
-                      <button
-                        type="button"
-                        className="bp-confirm__btn bp-confirm__btn--del"
-                        onClick={() => {
-                          onDelete(e.id);
-                          setConfirmId(null);
-                        }}
-                        autoFocus
-                      >
-                        Delete
-                      </button>
-                      <button
-                        type="button"
-                        className="bp-confirm__btn bp-confirm__btn--cancel"
-                        onClick={() => setConfirmId(null)}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
-                    <Button
-                      variant="icon-danger"
-                      icon={<Icon.trash />}
-                      aria-label="Remove from history"
-                      title="Remove from history"
-                      onClick={() => setConfirmId(e.id)}
-                    />
-                  )}
+          ) : (
+            <>
+              <div className="bp-brief-head">
+                <div>
+                  <h2 className="bp-brief-title">{firstLine(selected.text)}</h2>
+                  <p className="bp-brief-sub">
+                    {new Date(selected.sentAt).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                    {" · "}
+                    {tab === "inbox"
+                      ? `Sent by: ${selected.sender?.fullName || "Someone"}`
+                      : `To ${selected.recipients.length} ${selected.recipients.length === 1 ? "member" : "members"}`}
+                    {selected.editedAt ? " · edited" : ""}
+                  </p>
                 </div>
-              ))}
-            </div>
+                {tab === "sent" && (
+                  <Button variant="ghost" onClick={() => onOpen(selected)}>
+                    Edit
+                  </Button>
+                )}
+              </div>
+
+              <div className="bp-brief-body">
+                <div
+                  dangerouslySetInnerHTML={{
+                    __html: renderMarkdown(selected.text),
+                  }}
+                />
+              </div>
+
+              {tab === "sent" && (
+                <div className="bp-brief-foot">
+                  <Button
+                    variant="icon-danger"
+                    icon={<Icon.trash />}
+                    aria-label="Remove from history"
+                    title="Remove"
+                    onClick={() => onDelete(selected.id)}
+                  />
+                </div>
+              )}
+            </>
           )}
-        </section>
+        </div>
       </div>
 
       <footer className="bp-footer">
-        <span className="bp-status">
-          {status === "ready"
-            ? `${entries.length} sent ${entries.length === 1 ? "brief" : "briefs"}`
-            : ""}
-        </span>
+        <span className="bp-status" />
         <Button variant="secondary" onClick={onBack}>
           Back to draft
         </Button>
@@ -1196,27 +1233,42 @@ export default function BoardbriefPanel() {
   const [sending, setSending] = useState(false);
   const [picking, setPicking] = useState(false);
   const [sent, setSent] = useState(null); // { recipients, actionId, usernames, text } after send
-  const [view, setView] = useState("draft"); // draft | history
-  const [history, setHistory] = useState([]);
-  const [historyStatus, setHistoryStatus] = useState("loading");
+  const [view, setView] = useState(initialView === "inbox" ? "inbox" : "draft"); // draft | inbox
+  const [tab, setTab] = useState("inbox"); // inbox | sent
+  const [briefs, setBriefs] = useState([]);
+  const [briefsStatus, setBriefsStatus] = useState("loading");
+  const [me, setMe] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [unread, setUnread] = useState(0);
   const textareaRef = useRef(null);
 
-  // Persisted history of sent briefs (survives closing/reopening the Power-Up).
-  const refreshHistory = useCallback(() => {
-    setHistoryStatus("loading");
-    loadHistory()
-      .then((list) => {
-        setHistory(list);
-        setHistoryStatus("ready");
-      })
-      .catch(() => {
-        setHistory([]);
-        setHistoryStatus("ready");
-      });
+  // Board-shared briefs + who I am. This is what lets a recipient see a brief
+  // another member sent them on this board.
+  const refreshBriefs = useCallback(async () => {
+    setBriefsStatus("loading");
+    try {
+      const [list, whoami, readAt] = await Promise.all([
+        loadBriefs(),
+        currentMember(),
+        getReadAt(),
+      ]);
+      setBriefs(list);
+      setMe(whoami);
+      setUnread(
+        inboxFor(list, whoami).filter((b) => (b.sentAt || 0) > readAt).length,
+      );
+      setBriefsStatus("ready");
+    } catch {
+      setBriefs([]);
+      setBriefsStatus("ready");
+    }
   }, []);
   useEffect(() => {
-    refreshHistory();
-  }, [refreshHistory]);
+    refreshBriefs();
+  }, [refreshBriefs]);
+
+  const inbox = me ? inboxFor(briefs, me) : [];
+  const sentByMe = me ? briefs.filter((b) => b.sender?.id === me.id) : [];
 
   // Board insights are fetched here (lifted) so the Insert button can live in
   // the Draft canvas header while the cards render in the insights section.
@@ -1309,12 +1361,13 @@ export default function BoardbriefPanel() {
         id: String(res.id || Date.now()),
         actionId: res.id,
         text,
+        sender: me,
         recipients,
         usernames,
         sentAt: Date.now(),
         editedAt: null,
       };
-      setHistory(await addHistoryEntry(entry));
+      setBriefs(await addBrief(entry));
       setSent(entry);
       setPicking(false);
       setStatus({ message: "", kind: "idle" });
@@ -1327,7 +1380,7 @@ export default function BoardbriefPanel() {
 
   const handleSaveSent = async (editedText) => {
     await updateSentBrief(sent.actionId, editedText, sent.usernames);
-    setHistory(await updateHistoryEntry(sent.id, editedText));
+    setBriefs(await updateBrief(sent.id, editedText));
     setSent((prev) => ({ ...prev, text: editedText, editedAt: Date.now() }));
   };
 
@@ -1343,10 +1396,12 @@ export default function BoardbriefPanel() {
     setStatus({ message: "", kind: "idle" });
   };
 
-  const handleOpenHistory = () => {
+  const handleOpenInbox = async () => {
     setSent(null);
-    setView("history");
-    refreshHistory();
+    setView("inbox");
+    await refreshBriefs();
+    await markInboxRead();
+    setUnread(0);
   };
   const handleBackToDraft = () => {
     setSent(null);
@@ -1357,7 +1412,8 @@ export default function BoardbriefPanel() {
     setView("draft");
   };
   const handleDeleteEntry = async (id) => {
-    setHistory(await deleteHistoryEntry(id));
+    setBriefs(await deleteBrief(id));
+    setSelectedId(null);
   };
 
   const handleClear = async () => {
@@ -1385,13 +1441,15 @@ export default function BoardbriefPanel() {
           </div>
         </div>
         <div className="bp-header__actions">
-          {view !== "history" && (
+          {view !== "inbox" && (
             <Button
               variant="ghost"
               icon={<Icon.history />}
-              onClick={handleOpenHistory}
+              onClick={handleOpenInbox}
+              className="bp-bell"
             >
-              History{history.length > 0 ? ` (${history.length})` : ""}
+              Briefs
+              {unread > 0 && <span className="bp-bell__dot">{unread}</span>}
             </Button>
           )}
           <Badge variant={t ? "ok" : "neutral"} dot>
@@ -1400,10 +1458,18 @@ export default function BoardbriefPanel() {
         </div>
       </header>
 
-      {view === "history" ? (
-        <HistoryView
-          entries={history}
-          status={historyStatus}
+      {view === "inbox" ? (
+        <InboxView
+          briefs={inbox}
+          sentBriefs={sentByMe}
+          status={briefsStatus}
+          tab={tab}
+          onTab={(x) => {
+            setTab(x);
+            setSelectedId(null);
+          }}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
           onOpen={handleOpenEntry}
           onDelete={handleDeleteEntry}
           onBack={handleBackToDraft}

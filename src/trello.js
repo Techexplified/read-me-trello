@@ -22,6 +22,9 @@ export const BASE_URL = window.location.origin;
 const params = new URLSearchParams(window.location.search);
 export const mode = params.get("mode") || params.get("view") || "list";
 export const listId = params.get("listId");
+// connector.html appends &view=inbox when there are unread briefs, so the
+// Power-Up opens straight into the recipient's inbox.
+export const initialView = params.get("view") === "inbox" ? "inbox" : null;
 
 // Public Power-Up API key (an identifier, not a secret — the member token is
 // the real credential). Must match KEY in connector.html.

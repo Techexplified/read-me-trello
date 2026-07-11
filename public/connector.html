@@ -24,23 +24,45 @@
         {
           // ── Board-level button ────────────────────────────────────────────
           "board-buttons": function (t) {
-            return [
-              {
-                text: "BoardBrief",
-                icon: {
-                  dark: BASE_URL + "/logo.svg",
-                  light: BASE_URL + "/logo.svg",
+            // Read the board-shared briefs + this member's read marker so the
+            // button can advertise unread briefs addressed to them. Trello
+            // re-runs this when the board loads/refreshes.
+            return Promise.all([
+              t.get("board", "shared", "briefs"),
+              t.get("member", "private", "briefsReadAt"),
+              t.member("id"),
+            ]).then(function (res) {
+              var briefs = Array.isArray(res[0]) ? res[0] : [];
+              var readAt = typeof res[1] === "number" ? res[1] : 0;
+              var meId = res[2] && res[2].id;
+
+              var unread = briefs.filter(function (b) {
+                var isRecipient = (b.recipients || []).some(function (r) { return r.id === meId; });
+                var notMine = !b.sender || b.sender.id !== meId;
+                return isRecipient && notMine && (b.sentAt || 0) > readAt;
+              }).length;
+
+              return [
+                {
+                  text: unread > 0 ? "BoardBrief (" + unread + ")" : "BoardBrief",
+                  icon: {
+                    dark: BASE_URL + "/logo.svg",
+                    light: BASE_URL + "/logo.svg",
+                  },
+                  callback: function (t) {
+                    return t.modal({
+                      title: "BoardBrief",
+                      url:
+                        BASE_URL +
+                        "/index.html?mode=board" +
+                        (unread > 0 ? "&view=inbox" : ""),
+                      fullscreen: false,
+                      height: 600,
+                    });
+                  },
                 },
-                callback: function (t) {
-                  return t.modal({
-                    title: "BoardBrief",
-                    url: BASE_URL + "/index.html?mode=board",
-                    fullscreen: false,
-                    height: 600,
-                  });
-                },
-              },
-            ];
+              ];
+            });
           },
 
           // ── List-level action ─────────────────────────────────────────────
