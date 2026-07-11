@@ -883,29 +883,28 @@ export default function BoardbriefPanel() {
     setView("inbox");
   };
 
-  // Mark received briefs as read as soon as the Power-Up is open and we know
-  // what's in the inbox — regardless of which view is showing.
+  // Mark received briefs as read once, as soon as the Power-Up is open and we
+  // know what's in the inbox.
   //
-  // This used to only fire when view === "inbox", which left the dot stuck on
-  // whenever the user opened BoardBrief but landed on the draft view. Opening
-  // the Power-Up at all is a strong enough signal that the user has seen their
-  // notifications, and it's the only reliable way to guarantee the marker gets
-  // written. We also re-run whenever a new brief arrives while it's open.
+  // This MUST run at most once. An earlier version depended on `briefs` (a new
+  // array identity every render), which re-fired the effect in a loop and sent
+  // concurrent t.set() writes to the same key — Trello answered with HTTP 409
+  // Conflict and the read marker never persisted, so the dot could never clear.
+  const markedRef = useRef(false);
   useEffect(() => {
+    if (markedRef.current) return;
     if (briefsStatus !== "ready" || !me) return;
-    const pending = inboxFor(briefs, me).length;
-    if (pending === 0 && unread === 0) return;
+    if (inboxFor(briefs, me).length === 0) return;
 
-    let alive = true;
+    markedRef.current = true;
     markInboxRead()
-      .then(() => { if (alive) setUnread(0); })
+      .then(() => setUnread(0))
       .catch((err) => {
-        // Don't fail silently — a write failure here is exactly what keeps the
-        // notification dot stuck on.
+        markedRef.current = false; // allow a retry if it genuinely failed
         console.error("BoardBrief: couldn't save read marker", err);
       });
-    return () => { alive = false; };
-  }, [briefsStatus, me, briefs, unread]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [briefsStatus, me]);
 
   const handleBackToDraft = () => { setSent(null); setView("draft"); };
   // Stored briefs are pointers — pull the body from the Trello comment before

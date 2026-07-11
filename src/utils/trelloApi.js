@@ -289,16 +289,27 @@ export async function getReadAt() {
   }
 }
 
+// Guard against concurrent writes. Trello returns HTTP 409 Conflict if two
+// t.set() calls hit the same plugin-data key at once, and the write is lost —
+// which is exactly what leaves the notification dot stuck on.
+let markInFlight = null;
+
 export async function markInboxRead() {
-  const now = Date.now();
-  if (!t) {
-    try { localStorage.setItem(LOCAL_BRIEFS_KEY + ":readAt", String(now)); } catch { /* ignore */ }
+  if (markInFlight) return markInFlight;
+
+  markInFlight = (async () => {
+    const now = Date.now();
+    if (!t) {
+      try { localStorage.setItem(LOCAL_BRIEFS_KEY + ":readAt", String(now)); } catch { /* ignore */ }
+      return now;
+    }
+    await t.set("member", "private", READ_KEY, now);
     return now;
+  })();
+
+  try {
+    return await markInFlight;
+  } finally {
+    markInFlight = null;
   }
-  await t.set("member", "private", READ_KEY, now);
-  // Read it straight back — if this doesn't match, the write silently failed and
-  // the notification dot will never clear.
-  const check = await t.get("member", "private", READ_KEY);
-  console.log("BoardBrief: read marker set to", now, "| verified:", check);
-  return now;
 }
