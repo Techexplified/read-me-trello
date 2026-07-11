@@ -7,6 +7,10 @@ import {
   fetchBoardMembers,
   sendSummaryToMembers,
   updateSentBrief,
+  loadHistory,
+  addHistoryEntry,
+  updateHistoryEntry,
+  deleteHistoryEntry,
 } from "../utils/trelloApi";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -321,6 +325,41 @@ const Icon = {
         d="M8 20V14H16V20"
         stroke="currentColor"
         strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  history: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M3.5 4.5V9H8"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 7.5V12l3 1.8"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  back: () => (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M15 5L8 12l7 7"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
         strokeLinejoin="round"
       />
     </svg>
@@ -1000,6 +1039,147 @@ function SentReview({ recipients, initialText, onSave, onNewBrief }) {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
+   History — persisted list of sent briefs (open one to view / edit / re-save)
+   ══════════════════════════════════════════════════════════════════════════ */
+
+function timeAgo(ts) {
+  const s = Math.floor((Date.now() - ts) / 1000);
+  if (s < 60) return "just now";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${d}d ago`;
+  return new Date(ts).toLocaleDateString();
+}
+
+const firstLine = (text = "") =>
+  text
+    .split("\n")
+    .map((l) => l.replace(/^#+\s*/, "").trim())
+    .find(Boolean) || "Untitled brief";
+
+function HistoryView({ entries, status, onOpen, onDelete, onBack }) {
+  const [confirmId, setConfirmId] = useState(null);
+
+  return (
+    <>
+      <div className="bp-panel__body">
+        <section className="bp-section">
+          <div className="bp-section__head">
+            <span className="bp-section__label">
+              <Icon.history />
+              Sent briefs
+            </span>
+            <Button variant="ghost" icon={<Icon.back />} onClick={onBack}>
+              Back to draft
+            </Button>
+          </div>
+
+          {status === "loading" && (
+            <div className="bp-history">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div className="bp-hitem" key={i}>
+                  <Skeleton width="55%" height={12} />
+                  <Skeleton width="35%" height={10} style={{ marginTop: 8 }} />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {status === "ready" && entries.length === 0 && (
+            <div className="bp-empty">
+              <p className="bp-empty__title">No briefs sent yet</p>
+              <p className="bp-empty__desc">
+                Briefs you send will be saved here so you can revisit and edit
+                them.
+              </p>
+            </div>
+          )}
+
+          {status === "ready" && entries.length > 0 && (
+            <div className="bp-history">
+              {entries.map((e) => (
+                <div className="bp-hitem" key={e.id}>
+                  <button
+                    type="button"
+                    className="bp-hitem__main"
+                    onClick={() => onOpen(e)}
+                  >
+                    <span className="bp-hitem__title">{firstLine(e.text)}</span>
+                    <span className="bp-hitem__meta">
+                      <span className="bp-hitem__avs">
+                        {e.recipients.slice(0, 4).map((r) => (
+                          <span className="bp-recipient__av" key={r.id}>
+                            {r.initials}
+                          </span>
+                        ))}
+                        {e.recipients.length > 4 && (
+                          <span className="bp-hitem__more">
+                            +{e.recipients.length - 4}
+                          </span>
+                        )}
+                      </span>
+                      <span className="bp-hitem__time">
+                        {timeAgo(e.sentAt)}
+                        {e.editedAt ? " · edited" : ""}
+                      </span>
+                    </span>
+                  </button>
+
+                  {confirmId === e.id ? (
+                    <div className="bp-confirm">
+                      <button
+                        type="button"
+                        className="bp-confirm__btn bp-confirm__btn--del"
+                        onClick={() => {
+                          onDelete(e.id);
+                          setConfirmId(null);
+                        }}
+                        autoFocus
+                      >
+                        Delete
+                      </button>
+                      <button
+                        type="button"
+                        className="bp-confirm__btn bp-confirm__btn--cancel"
+                        onClick={() => setConfirmId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="icon-danger"
+                      icon={<Icon.trash />}
+                      aria-label="Remove from history"
+                      title="Remove from history"
+                      onClick={() => setConfirmId(e.id)}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <footer className="bp-footer">
+        <span className="bp-status">
+          {status === "ready"
+            ? `${entries.length} sent ${entries.length === 1 ? "brief" : "briefs"}`
+            : ""}
+        </span>
+        <Button variant="secondary" onClick={onBack}>
+          Back to draft
+        </Button>
+      </footer>
+    </>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
    Orchestrator
    ══════════════════════════════════════════════════════════════════════════ */
 
@@ -1015,8 +1195,28 @@ export default function BoardbriefPanel() {
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [sent, setSent] = useState(null); // { recipients, actionId, usernames } after send
+  const [sent, setSent] = useState(null); // { recipients, actionId, usernames, text } after send
+  const [view, setView] = useState("draft"); // draft | history
+  const [history, setHistory] = useState([]);
+  const [historyStatus, setHistoryStatus] = useState("loading");
   const textareaRef = useRef(null);
+
+  // Persisted history of sent briefs (survives closing/reopening the Power-Up).
+  const refreshHistory = useCallback(() => {
+    setHistoryStatus("loading");
+    loadHistory()
+      .then((list) => {
+        setHistory(list);
+        setHistoryStatus("ready");
+      })
+      .catch(() => {
+        setHistory([]);
+        setHistoryStatus("ready");
+      });
+  }, []);
+  useEffect(() => {
+    refreshHistory();
+  }, [refreshHistory]);
 
   // Board insights are fetched here (lifted) so the Insert button can live in
   // the Draft canvas header while the cards render in the insights section.
@@ -1105,7 +1305,17 @@ export default function BoardbriefPanel() {
     setInfo("Sending brief…");
     try {
       const res = await sendSummaryToMembers(text, usernames);
-      setSent({ recipients, actionId: res.id, usernames, text });
+      const entry = {
+        id: String(res.id || Date.now()),
+        actionId: res.id,
+        text,
+        recipients,
+        usernames,
+        sentAt: Date.now(),
+        editedAt: null,
+      };
+      setHistory(await addHistoryEntry(entry));
+      setSent(entry);
       setPicking(false);
       setStatus({ message: "", kind: "idle" });
     } catch (err) {
@@ -1117,12 +1327,13 @@ export default function BoardbriefPanel() {
 
   const handleSaveSent = async (editedText) => {
     await updateSentBrief(sent.actionId, editedText, sent.usernames);
-    setSent((prev) => ({ ...prev, text: editedText }));
-    setText(editedText);
+    setHistory(await updateHistoryEntry(sent.id, editedText));
+    setSent((prev) => ({ ...prev, text: editedText, editedAt: Date.now() }));
   };
 
   const handleNewBrief = async () => {
     setSent(null);
+    setView("draft");
     setText("");
     try {
       await saveDraft("");
@@ -1130,6 +1341,23 @@ export default function BoardbriefPanel() {
       /* ignore */
     }
     setStatus({ message: "", kind: "idle" });
+  };
+
+  const handleOpenHistory = () => {
+    setSent(null);
+    setView("history");
+    refreshHistory();
+  };
+  const handleBackToDraft = () => {
+    setSent(null);
+    setView("draft");
+  };
+  const handleOpenEntry = (entry) => {
+    setSent(entry);
+    setView("draft");
+  };
+  const handleDeleteEntry = async (id) => {
+    setHistory(await deleteHistoryEntry(id));
   };
 
   const handleClear = async () => {
@@ -1157,13 +1385,30 @@ export default function BoardbriefPanel() {
           </div>
         </div>
         <div className="bp-header__actions">
+          {view !== "history" && (
+            <Button
+              variant="ghost"
+              icon={<Icon.history />}
+              onClick={handleOpenHistory}
+            >
+              History{history.length > 0 ? ` (${history.length})` : ""}
+            </Button>
+          )}
           <Badge variant={t ? "ok" : "neutral"} dot>
             {t ? "Connected" : "Preview"}
           </Badge>
         </div>
       </header>
 
-      {sent ? (
+      {view === "history" ? (
+        <HistoryView
+          entries={history}
+          status={historyStatus}
+          onOpen={handleOpenEntry}
+          onDelete={handleDeleteEntry}
+          onBack={handleBackToDraft}
+        />
+      ) : sent ? (
         <SentReview
           recipients={sent.recipients}
           initialText={sent.text}

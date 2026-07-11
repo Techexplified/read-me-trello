@@ -135,3 +135,52 @@ export async function updateSentBrief(actionId, text, usernames) {
   if (!res.ok) throw new Error("Trello API returned " + res.status);
   return res.json();
 }
+
+/* ── Sent-brief history ────────────────────────────────────────────────────
+   Persisted in Trello's plugin storage (board-scoped, shared per member) so
+   it survives closing and reopening the Power-Up. Falls back to localStorage
+   in standalone preview mode.
+   ───────────────────────────────────────────────────────────────────────── */
+
+const HISTORY_KEY = "briefHistory";
+const HISTORY_LIMIT = 50;
+const LOCAL_HISTORY_KEY = "boardbrief_history";
+
+export async function loadHistory() {
+  if (!t) {
+    try { return JSON.parse(localStorage.getItem(LOCAL_HISTORY_KEY) || "[]"); }
+    catch { return []; }
+  }
+  try {
+    const list = await t.get("member", "private", HISTORY_KEY);
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeHistory(list) {
+  const trimmed = list.slice(0, HISTORY_LIMIT);
+  if (!t) {
+    try { localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(trimmed)); } catch { /* ignore */ }
+    return trimmed;
+  }
+  await t.set("member", "private", HISTORY_KEY, trimmed);
+  return trimmed;
+}
+
+// Newest first.
+export async function addHistoryEntry(entry) {
+  const list = await loadHistory();
+  return writeHistory([entry, ...list]);
+}
+
+export async function updateHistoryEntry(id, text) {
+  const list = await loadHistory();
+  return writeHistory(list.map((e) => (e.id === id ? { ...e, text, editedAt: Date.now() } : e)));
+}
+
+export async function deleteHistoryEntry(id) {
+  const list = await loadHistory();
+  return writeHistory(list.filter((e) => e.id !== id));
+}
