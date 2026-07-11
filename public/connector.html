@@ -21,42 +21,55 @@
       var KEY = "58d052c2fe19951ee8b712f1cc0efef4";
 
       /**
-       * Builds the board-button icon with an unread count rendered into a red
-       * badge, returned as a data-URI SVG (no server round-trip needed).
+       * Board-button icon with the unread count baked in, as a data-URI SVG.
        *
-       * Layout note: Trello renders this at ~20px. The document glyph stays
-       * FULL SIZE (same as logo.svg) and the badge *overlaps* its top-right
-       * corner — the way a real app notification badge works. Shrinking the
-       * glyph to sit beside the badge made both illegible. A dark knockout ring
-       * separates the badge from the artwork underneath. Caps at "9+".
+       * Design notes:
+       * - Trello renders this at a FIXED ~20px and we cannot change that. All we
+       *   control is how much of the box the artwork fills — so the glyph runs
+       *   nearly edge-to-edge instead of sitting in the middle with padding.
+       * - White line-art (not the gold brand fill) so it matches Trello's other
+       *   header icons and stays crisp at 20px. Gold branding lives in the modal.
+       * - The badge overlaps the glyph's top-right corner, with a knockout ring
+       *   so it lifts cleanly off the artwork. Caps at "9+".
        */
-      function badgedIcon(count) {
+      function briefGlyph(stroke) {
+        return (
+          '<rect x="4.5" y="2.5" width="31" height="43" rx="4.5" ' +
+            'stroke="' + stroke + '" stroke-width="3.5" fill="none"/>' +
+          '<path d="M12 14H28M12 24H28M12 34H22" stroke="' + stroke + '" ' +
+            'stroke-width="3.5" stroke-linecap="round"/>'
+        );
+      }
+
+      // Trello asks for a `dark` and a `light` icon: `dark` is used on dark
+      // backgrounds (so it must be light-coloured) and vice-versa.
+      function plainIcon(stroke) {
+        var svg =
+          '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">' +
+            briefGlyph(stroke) +
+          '</svg>';
+        return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      }
+
+      function badgedIcon(count, stroke, ring) {
         var label = count > 9 ? "9+" : String(count);
         var wide = label.length > 1;
 
-        var bh = 26;                  // badge height
-        var bw = wide ? 34 : 26;      // pill widens for two characters
-        var bx = 48 - bw;             // right-aligned, overlapping the glyph
-        var by = 0;
+        var bh = 26;
+        var bw = wide ? 34 : 26;
+        var bx = 48 - bw;
         var cx = bx + bw / 2;
         var fs = wide ? 17 : 20;
 
         var svg =
           '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">' +
-            '<defs>' +
-              '<linearGradient id="g" x1="8" y1="4" x2="34" y2="46" gradientUnits="userSpaceOnUse">' +
-                '<stop stop-color="#E8BE6E"/><stop offset="1" stop-color="#D2A24C"/>' +
-              '</linearGradient>' +
-            '</defs>' +
-            // Document glyph at full size — identical to the unbadged icon
-            '<rect x="9" y="4" width="30" height="40" rx="4" fill="url(#g)"/>' +
-            '<path d="M16 15H32M16 24H32M16 33H26" stroke="#241705" stroke-width="3.4" stroke-linecap="round"/>' +
-            // Knockout ring: punches a dark gap so the badge lifts off the glyph
-            '<rect x="' + (bx - 3.5) + '" y="' + (by - 3.5) + '" width="' + (bw + 7) + '" height="' + (bh + 7) + '" rx="' + ((bh + 7) / 2) + '" fill="#0D1B30"/>' +
-            // The red badge, overlapping the document's top-right corner
-            '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="' + (bh / 2) + '" fill="#E5493A"/>' +
-            '<text x="' + cx + '" y="' + (by + bh / 2) + '" text-anchor="middle" dominant-baseline="central" ' +
-              'fill="#ffffff" font-family="Inter, Helvetica, Arial, sans-serif" ' +
+            briefGlyph(stroke) +
+            // Knockout ring so the badge lifts cleanly off the glyph strokes
+            // underneath. Coloured to match the surrounding header tone.
+            '<rect x="' + (bx - 3.5) + '" y="-3.5" width="' + (bw + 7) + '" height="' + (bh + 7) + '" rx="' + ((bh + 7) / 2) + '" fill="' + ring + '"/>' +
+            '<rect x="' + bx + '" y="0" width="' + bw + '" height="' + bh + '" rx="' + (bh / 2) + '" fill="#E5493A"/>' +
+            '<text x="' + cx + '" y="13" text-anchor="middle" dominant-baseline="central" ' +
+              'fill="#FFFFFF" font-family="Inter, Helvetica, Arial, sans-serif" ' +
               'font-size="' + fs + '" font-weight="800">' + label + '</text>' +
           '</svg>';
 
@@ -89,12 +102,19 @@
               // badge/count property, and a Power-Up can't style Trello's own
               // header. So we draw the icon ourselves and hand Trello a data-URI
               // SVG with the live unread count rendered into the artwork.
-              var iconUrl = unread > 0 ? badgedIcon(unread) : BASE_URL + "/logo.svg";
+              // `dark` renders on dark headers (light artwork), `light` on light
+              // headers (dark artwork). Ring colour matches each background.
+              var iconDark = unread > 0
+                ? badgedIcon(unread, "#FFFFFF", "#1D2125")
+                : plainIcon("#FFFFFF");
+              var iconLight = unread > 0
+                ? badgedIcon(unread, "#172B4D", "#FFFFFF")
+                : plainIcon("#172B4D");
 
               return [
                 {
                   text: "BoardBrief",
-                  icon: { dark: iconUrl, light: iconUrl },
+                  icon: { dark: iconDark, light: iconLight },
                   callback: function (t) {
                     return t.modal({
                       title: "BoardBrief",
