@@ -36,11 +36,27 @@
           var meId = res[2] && res[2].id;
 
           return briefs.filter(function (b) {
-            var isRecipient = (b.recipients || []).some(function (r) {
-              return r.id === meId;
+            // Briefs are stored as COMPRESSED POINTERS to stay under Trello's
+            // 8192-char plugin-data cap:
+            //   r = recipients [[id, fullName, initials], ...]
+            //   s = sender     [id, fullName]
+            //   t = sentAt
+            // The `||` fallbacks keep any older, uncompressed entries working.
+            var recipients = b.r || b.recipients || [];
+            var isRecipient = recipients.some(function (r) {
+              return (Array.isArray(r) ? r[0] : r.id) === meId;
             });
-            var notMine = !b.sender || b.sender.id !== meId;
-            return isRecipient && notMine && (b.sentAt || 0) > readAt;
+
+            var senderId = b.s
+              ? b.s[0]
+              : b.sender
+              ? b.sender.id
+              : null;
+            var notMine = senderId !== meId;
+
+            var sentAt = b.t || b.sentAt || 0;
+
+            return isRecipient && notMine && sentAt > readAt;
           }).length;
         }).catch(function () {
           return 0;
