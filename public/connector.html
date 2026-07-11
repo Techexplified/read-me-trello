@@ -24,36 +24,41 @@
        * Builds the board-button icon with an unread count rendered into a red
        * badge, returned as a data-URI SVG (no server round-trip needed).
        *
-       * The pill widens for 2-digit counts and caps at "9+", so the badge never
-       * overruns the 48x48 viewBox.
+       * Sizing note: Trello renders this icon at roughly 20x20px, so the badge
+       * has to be huge relative to the 48-unit viewBox to stay legible — it
+       * takes up over half the canvas. The document glyph shrinks back to make
+       * room. Caps at "9+" so the pill never overruns the edge.
        */
       function badgedIcon(count) {
         var label = count > 9 ? "9+" : String(count);
         var wide = label.length > 1;
 
-        // Badge geometry: a circle for one digit, a pill for two.
-        var bw = wide ? 26 : 21;      // badge width
-        var bx = 48 - bw;             // right-aligned
-        var cx = bx + bw / 2;         // text centre
+        // Badge geometry — deliberately oversized: ~30/48 units tall so it
+        // survives being scaled down to ~12px on screen.
+        var bh = 30;                    // badge height
+        var bw = wide ? 40 : 30;        // pill widens for two characters
+        var bx = 48 - bw;               // right-aligned
+        var by = 0;
+        var cx = bx + bw / 2;           // text centre
+        var fs = wide ? 19 : 22;        // font size
 
         var svg =
           '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">' +
             '<defs>' +
-              '<linearGradient id="g" x1="10" y1="4" x2="32" y2="44" gradientUnits="userSpaceOnUse">' +
+              '<linearGradient id="g" x1="4" y1="14" x2="24" y2="46" gradientUnits="userSpaceOnUse">' +
                 '<stop stop-color="#E8BE6E"/><stop offset="1" stop-color="#D2A24C"/>' +
               '</linearGradient>' +
             '</defs>' +
-            // Brief glyph, nudged left to make room for the badge
-            '<rect x="7" y="6" width="26" height="40" rx="4" fill="url(#g)"/>' +
-            '<path d="M14 16H26M14 24H26M14 32H21" stroke="#241705" stroke-width="3" stroke-linecap="round"/>' +
-            // Knockout ring so the badge reads on any board background
-            '<rect x="' + (bx - 2.5) + '" y="-2.5" width="' + (bw + 5) + '" height="26" rx="13" fill="#0D1B30"/>' +
-            // The red badge itself
-            '<rect x="' + bx + '" y="0" width="' + bw + '" height="21" rx="10.5" fill="#E5493A"/>' +
-            '<text x="' + cx + '" y="15.5" text-anchor="middle" fill="#ffffff" ' +
-              'font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="700">' +
-              label +
-            '</text>' +
+            // Document glyph — pushed to the lower-left to clear the badge
+            '<rect x="2" y="14" width="24" height="32" rx="4" fill="url(#g)"/>' +
+            '<path d="M8 23H20M8 30H20M8 37H15" stroke="#241705" stroke-width="3" stroke-linecap="round"/>' +
+            // Dark knockout ring so the badge separates from any board colour
+            '<rect x="' + (bx - 3) + '" y="' + (by - 3) + '" width="' + (bw + 6) + '" height="' + (bh + 6) + '" rx="' + ((bh + 6) / 2) + '" fill="#0D1B30"/>' +
+            // The red badge
+            '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="' + (bh / 2) + '" fill="#E5493A"/>' +
+            '<text x="' + cx + '" y="' + (by + bh / 2) + '" text-anchor="middle" dominant-baseline="central" ' +
+              'fill="#ffffff" font-family="Inter, Helvetica, Arial, sans-serif" ' +
+              'font-size="' + fs + '" font-weight="800">' + label + '</text>' +
           '</svg>';
 
         return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
