@@ -1,12 +1,12 @@
 <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- Document / brief glyph. currentColor-free so it reads on light + dark. -->
-  <rect x="11" y="4" width="26" height="40" rx="4" fill="#D2A24C"/>
-  <rect x="11" y="4" width="26" height="40" rx="4" fill="url(#g)"/>
-  <path d="M18 14H30M18 22H30M18 30H25" stroke="#241705" stroke-width="3" stroke-linecap="round"/>
+  <!-- Must match the glyph geometry in connector.html's badgedIcon() so the
+       icon doesn't visibly shift when the unread badge appears. -->
   <defs>
-    <linearGradient id="g" x1="14" y1="4" x2="36" y2="44" gradientUnits="userSpaceOnUse">
+    <linearGradient id="g" x1="8" y1="4" x2="34" y2="46" gradientUnits="userSpaceOnUse">
       <stop stop-color="#E8BE6E"/>
       <stop offset="1" stop-color="#D2A24C"/>
     </linearGradient>
   </defs>
+  <rect x="9" y="4" width="30" height="40" rx="4" fill="url(#g)"/>
+  <path d="M16 15H32M16 24H32M16 33H26" stroke="#241705" stroke-width="3.4" stroke-linecap="round"/>
 </svg>

@@ -24,37 +24,36 @@
        * Builds the board-button icon with an unread count rendered into a red
        * badge, returned as a data-URI SVG (no server round-trip needed).
        *
-       * Sizing note: Trello renders this icon at roughly 20x20px, so the badge
-       * has to be huge relative to the 48-unit viewBox to stay legible — it
-       * takes up over half the canvas. The document glyph shrinks back to make
-       * room. Caps at "9+" so the pill never overruns the edge.
+       * Layout note: Trello renders this at ~20px. The document glyph stays
+       * FULL SIZE (same as logo.svg) and the badge *overlaps* its top-right
+       * corner — the way a real app notification badge works. Shrinking the
+       * glyph to sit beside the badge made both illegible. A dark knockout ring
+       * separates the badge from the artwork underneath. Caps at "9+".
        */
       function badgedIcon(count) {
         var label = count > 9 ? "9+" : String(count);
         var wide = label.length > 1;
 
-        // Badge geometry — deliberately oversized: ~30/48 units tall so it
-        // survives being scaled down to ~12px on screen.
-        var bh = 30;                    // badge height
-        var bw = wide ? 40 : 30;        // pill widens for two characters
-        var bx = 48 - bw;               // right-aligned
+        var bh = 26;                  // badge height
+        var bw = wide ? 34 : 26;      // pill widens for two characters
+        var bx = 48 - bw;             // right-aligned, overlapping the glyph
         var by = 0;
-        var cx = bx + bw / 2;           // text centre
-        var fs = wide ? 19 : 22;        // font size
+        var cx = bx + bw / 2;
+        var fs = wide ? 17 : 20;
 
         var svg =
           '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">' +
             '<defs>' +
-              '<linearGradient id="g" x1="4" y1="14" x2="24" y2="46" gradientUnits="userSpaceOnUse">' +
+              '<linearGradient id="g" x1="8" y1="4" x2="34" y2="46" gradientUnits="userSpaceOnUse">' +
                 '<stop stop-color="#E8BE6E"/><stop offset="1" stop-color="#D2A24C"/>' +
               '</linearGradient>' +
             '</defs>' +
-            // Document glyph — pushed to the lower-left to clear the badge
-            '<rect x="2" y="14" width="24" height="32" rx="4" fill="url(#g)"/>' +
-            '<path d="M8 23H20M8 30H20M8 37H15" stroke="#241705" stroke-width="3" stroke-linecap="round"/>' +
-            // Dark knockout ring so the badge separates from any board colour
-            '<rect x="' + (bx - 3) + '" y="' + (by - 3) + '" width="' + (bw + 6) + '" height="' + (bh + 6) + '" rx="' + ((bh + 6) / 2) + '" fill="#0D1B30"/>' +
-            // The red badge
+            // Document glyph at full size — identical to the unbadged icon
+            '<rect x="9" y="4" width="30" height="40" rx="4" fill="url(#g)"/>' +
+            '<path d="M16 15H32M16 24H32M16 33H26" stroke="#241705" stroke-width="3.4" stroke-linecap="round"/>' +
+            // Knockout ring: punches a dark gap so the badge lifts off the glyph
+            '<rect x="' + (bx - 3.5) + '" y="' + (by - 3.5) + '" width="' + (bw + 7) + '" height="' + (bh + 7) + '" rx="' + ((bh + 7) / 2) + '" fill="#0D1B30"/>' +
+            // The red badge, overlapping the document's top-right corner
             '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="' + (bh / 2) + '" fill="#E5493A"/>' +
             '<text x="' + cx + '" y="' + (by + bh / 2) + '" text-anchor="middle" dominant-baseline="central" ' +
               'fill="#ffffff" font-family="Inter, Helvetica, Arial, sans-serif" ' +
