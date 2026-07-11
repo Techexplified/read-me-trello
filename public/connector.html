@@ -20,6 +20,33 @@
       // This must match VITE_TRELLO_API_KEY used by the React app.
       var KEY = "58d052c2fe19951ee8b712f1cc0efef4";
 
+      // ── Unread tracking ─────────────────────────────────────────────────
+      // Trello gives Power-Ups no push channel. `board-buttons` runs ONLY on
+      // board load and has no refresh option, so the header badge is load-time
+      // only. `card-badges`, however, does support a `refresh` interval — so the
+      // live indicator rides on a card badge instead.
+      function unreadCount(t) {
+        return Promise.all([
+          t.get("board", "shared", "briefs"),
+          t.get("member", "private", "briefsReadAt"),
+          t.member("id"),
+        ]).then(function (res) {
+          var briefs = Array.isArray(res[0]) ? res[0] : [];
+          var readAt = typeof res[1] === "number" ? res[1] : 0;
+          var meId = res[2] && res[2].id;
+
+          return briefs.filter(function (b) {
+            var isRecipient = (b.recipients || []).some(function (r) {
+              return r.id === meId;
+            });
+            var notMine = !b.sender || b.sender.id !== meId;
+            return isRecipient && notMine && (b.sentAt || 0) > readAt;
+          }).length;
+        }).catch(function () {
+          return 0;
+        });
+      }
+
       /**
        * Board-button icon as a data-URI SVG.
        *
@@ -60,28 +87,15 @@
         {
           // ── Board-level button ────────────────────────────────────────────
           "board-buttons": function (t) {
-            // Read the board-shared briefs + this member's read marker so the
-            // button can advertise unread briefs addressed to them. Trello
-            // re-runs this when the board loads/refreshes.
-            return Promise.all([
-              t.get("board", "shared", "briefs"),
-              t.get("member", "private", "briefsReadAt"),
-              t.member("id"),
-            ]).then(function (res) {
-              var briefs = Array.isArray(res[0]) ? res[0] : [];
-              var readAt = typeof res[1] === "number" ? res[1] : 0;
-              var meId = res[2] && res[2].id;
-
-              var unread = briefs.filter(function (b) {
-                var isRecipient = (b.recipients || []).some(function (r) { return r.id === meId; });
-                var notMine = !b.sender || b.sender.id !== meId;
-                return isRecipient && notMine && (b.sentAt || 0) > readAt;
-              }).length;
-
+            // NOTE: Trello runs this handler only on board load. The
+            // board-buttons capability has no `refresh` option and no API to
+            // force a redraw, so this badge updates on page load only. The
+            // card-badge below *does* auto-refresh (it supports `refresh`), so
+            // it carries the live unread indicator.
+            return unreadCount(t).then(function (unread) {
               // Trello's board-button API exposes only `text` and `icon` — no
               // badge/count property, and a Power-Up can't style Trello's own
-              // header. So we draw the icon ourselves and hand Trello a data-URI
-              // SVG with the live unread count rendered into the artwork.
+              // header. So we draw the icon ourselves as a data-URI SVG.
               // `dark` renders on dark headers (light artwork), `light` on light
               // headers (dark artwork). Ring colour matches each background.
               var iconDark = briefIcon("#FFFFFF", "#1D2125", unread > 0);
@@ -106,6 +120,31 @@
                   },
                 },
               ];
+            });
+          },
+
+          // ── Live unread indicator ─────────────────────────────────────────
+          // Unlike board-buttons, card-badges supports `refresh`: Trello re-runs
+          // this handler every N seconds, so the badge appears/disappears without
+          // the user reloading the page. We show it on the first card only, so
+          // the board isn't littered with duplicate indicators.
+          "card-badges": function (t) {
+            return Promise.all([unreadCount(t), t.cards("id")]).then(function (res) {
+              var unread = res[0];
+              var cards = res[1] || [];
+              if (!unread) return [];
+
+              return t.card("id").then(function (card) {
+                // Only badge the first card on the board.
+                if (!cards.length || cards[0].id !== card.id) return [];
+                return [
+                  {
+                    text: "BoardBrief: " + unread + " new",
+                    color: "red",
+                    refresh: 20, // seconds — Trello re-runs this handler
+                  },
+                ];
+              });
             });
           },
 
