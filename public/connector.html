@@ -21,16 +21,17 @@
       var KEY = "58d052c2fe19951ee8b712f1cc0efef4";
 
       /**
-       * Board-button icon with the unread count baked in, as a data-URI SVG.
+       * Board-button icon as a data-URI SVG.
        *
        * Design notes:
-       * - Trello renders this at a FIXED ~20px and we cannot change that. All we
-       *   control is how much of the box the artwork fills — so the glyph runs
-       *   nearly edge-to-edge instead of sitting in the middle with padding.
-       * - White line-art (not the gold brand fill) so it matches Trello's other
-       *   header icons and stays crisp at 20px. Gold branding lives in the modal.
-       * - The badge overlaps the glyph's top-right corner, with a knockout ring
-       *   so it lifts cleanly off the artwork. Caps at "9+".
+       * - Trello renders this at a FIXED ~20px and we can't change that. So the
+       *   glyph runs nearly edge-to-edge (4.5 -> 45.5 of a 48 viewBox) to use
+       *   every pixel Trello gives us.
+       * - White line-art matches Trello's other header icons and stays crisp.
+       * - Unread state is a SOLID DOT, not a number. A digit at this size works
+       *   out to ~3px wide and is simply illegible — so the dot signals "there's
+       *   something new" and the exact count lives in the button label, at a
+       *   readable size, in Trello's own text. (Same pattern as Slack/Jira.)
        */
       function briefGlyph(stroke) {
         return (
@@ -41,38 +42,17 @@
         );
       }
 
-      // Trello asks for a `dark` and a `light` icon: `dark` is used on dark
-      // backgrounds (so it must be light-coloured) and vice-versa.
-      function plainIcon(stroke) {
+      // dot=false -> plain icon. dot=true -> icon with the unread indicator.
+      function briefIcon(stroke, ring, dot) {
         var svg =
           '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">' +
             briefGlyph(stroke) +
+            (dot
+              ? // Knockout ring first so the dot lifts off the strokes beneath it
+                '<circle cx="37" cy="11" r="14" fill="' + ring + '"/>' +
+                '<circle cx="37" cy="11" r="10.5" fill="#E5493A"/>'
+              : "") +
           '</svg>';
-        return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-      }
-
-      function badgedIcon(count, stroke, ring) {
-        var label = count > 9 ? "9+" : String(count);
-        var wide = label.length > 1;
-
-        var bh = 26;
-        var bw = wide ? 34 : 26;
-        var bx = 48 - bw;
-        var cx = bx + bw / 2;
-        var fs = wide ? 17 : 20;
-
-        var svg =
-          '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">' +
-            briefGlyph(stroke) +
-            // Knockout ring so the badge lifts cleanly off the glyph strokes
-            // underneath. Coloured to match the surrounding header tone.
-            '<rect x="' + (bx - 3.5) + '" y="-3.5" width="' + (bw + 7) + '" height="' + (bh + 7) + '" rx="' + ((bh + 7) / 2) + '" fill="' + ring + '"/>' +
-            '<rect x="' + bx + '" y="0" width="' + bw + '" height="' + bh + '" rx="' + (bh / 2) + '" fill="#E5493A"/>' +
-            '<text x="' + cx + '" y="13" text-anchor="middle" dominant-baseline="central" ' +
-              'fill="#FFFFFF" font-family="Inter, Helvetica, Arial, sans-serif" ' +
-              'font-size="' + fs + '" font-weight="800">' + label + '</text>' +
-          '</svg>';
-
         return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
       }
 
@@ -104,16 +84,14 @@
               // SVG with the live unread count rendered into the artwork.
               // `dark` renders on dark headers (light artwork), `light` on light
               // headers (dark artwork). Ring colour matches each background.
-              var iconDark = unread > 0
-                ? badgedIcon(unread, "#FFFFFF", "#1D2125")
-                : plainIcon("#FFFFFF");
-              var iconLight = unread > 0
-                ? badgedIcon(unread, "#172B4D", "#FFFFFF")
-                : plainIcon("#172B4D");
+              var iconDark = briefIcon("#FFFFFF", "#1D2125", unread > 0);
+              var iconLight = briefIcon("#172B4D", "#FFFFFF", unread > 0);
 
               return [
                 {
-                  text: "BoardBrief",
+                  // The count lives here, in Trello's own text, where it's
+                  // actually readable — the icon just carries the red dot.
+                  text: unread > 0 ? "BoardBrief (" + unread + ")" : "BoardBrief",
                   icon: { dark: iconDark, light: iconLight },
                   callback: function (t) {
                     return t.modal({
