@@ -1396,13 +1396,29 @@ export default function BoardbriefPanel() {
     setStatus({ message: "", kind: "idle" });
   };
 
-  const handleOpenInbox = async () => {
+  const handleOpenInbox = () => {
     setSent(null);
     setView("inbox");
-    await refreshBriefs();
-    await markInboxRead();
-    setUnread(0);
   };
+
+  // Mark briefs read whenever the inbox is actually on screen — not just when
+  // the in-app "Briefs" button is clicked. connector.html deep-links to
+  // ?view=inbox when there are unread briefs, which mounts straight into the
+  // inbox and would otherwise never clear the read marker (leaving the board
+  // button's dot stuck on forever).
+  useEffect(() => {
+    if (view !== "inbox" || briefsStatus !== "ready") return;
+    let alive = true;
+    markInboxRead()
+      .then(() => {
+        if (alive) setUnread(0);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [view, briefsStatus]);
+
   const handleBackToDraft = () => {
     setSent(null);
     setView("draft");
