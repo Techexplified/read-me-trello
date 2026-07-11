@@ -883,19 +883,29 @@ export default function BoardbriefPanel() {
     setView("inbox");
   };
 
-  // Mark briefs read whenever the inbox is actually on screen — not just when
-  // the in-app "Briefs" button is clicked. connector.html deep-links to
-  // ?view=inbox when there are unread briefs, which mounts straight into the
-  // inbox and would otherwise never clear the read marker (leaving the board
-  // button's dot stuck on forever).
+  // Mark received briefs as read as soon as the Power-Up is open and we know
+  // what's in the inbox — regardless of which view is showing.
+  //
+  // This used to only fire when view === "inbox", which left the dot stuck on
+  // whenever the user opened BoardBrief but landed on the draft view. Opening
+  // the Power-Up at all is a strong enough signal that the user has seen their
+  // notifications, and it's the only reliable way to guarantee the marker gets
+  // written. We also re-run whenever a new brief arrives while it's open.
   useEffect(() => {
-    if (view !== "inbox" || briefsStatus !== "ready") return;
+    if (briefsStatus !== "ready" || !me) return;
+    const pending = inboxFor(briefs, me).length;
+    if (pending === 0 && unread === 0) return;
+
     let alive = true;
     markInboxRead()
       .then(() => { if (alive) setUnread(0); })
-      .catch(() => {});
+      .catch((err) => {
+        // Don't fail silently — a write failure here is exactly what keeps the
+        // notification dot stuck on.
+        console.error("BoardBrief: couldn't save read marker", err);
+      });
     return () => { alive = false; };
-  }, [view, briefsStatus]);
+  }, [briefsStatus, me, briefs, unread]);
 
   const handleBackToDraft = () => { setSent(null); setView("draft"); };
   // Stored briefs are pointers — pull the body from the Trello comment before

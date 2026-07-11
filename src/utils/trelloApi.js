@@ -296,5 +296,9 @@ export async function markInboxRead() {
     return now;
   }
   await t.set("member", "private", READ_KEY, now);
+  // Read it straight back — if this doesn't match, the write silently failed and
+  // the notification dot will never clear.
+  const check = await t.get("member", "private", READ_KEY);
+  console.log("BoardBrief: read marker set to", now, "| verified:", check);
   return now;
 }

@@ -35,7 +35,7 @@
           var readAt = typeof res[1] === "number" ? res[1] : 0;
           var meId = res[2] && res[2].id;
 
-          return briefs.filter(function (b) {
+          var count = briefs.filter(function (b) {
             // Briefs are stored as COMPRESSED POINTERS to stay under Trello's
             // 8192-char plugin-data cap:
             //   r = recipients [[id, fullName, initials], ...]
@@ -61,6 +61,25 @@
 
             return isRecipient && notMine && sentAt > readAt;
           }).length;
+
+          // Diagnostic: if the dot won't clear, this shows exactly why —
+          // whether the read marker saved, and which brief still counts.
+          console.log("[BoardBrief] unread =", count, {
+            me: meId,
+            readAt: readAt,
+            briefs: briefs.map(function (b) {
+              return {
+                sender: b.s ? b.s[0] : b.sender && b.sender.id,
+                to: (b.r || b.recipients || []).map(function (r) {
+                  return Array.isArray(r) ? r[0] : r.id;
+                }),
+                sentAt: b.t || b.sentAt,
+                newerThanRead: (b.t || b.sentAt || 0) > readAt,
+              };
+            }),
+          });
+
+          return count;
         }).catch(function () {
           return 0;
         });
