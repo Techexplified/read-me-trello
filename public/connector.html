@@ -151,29 +151,35 @@
           // this handler every N seconds, so the badge appears/disappears without
           // the user reloading the page. We show it on the first card only, so
           // the board isn't littered with duplicate indicators.
+          // ── Live unread indicator ─────────────────────────────────────────
+          // Unlike board-buttons, card-badges supports `refresh`: Trello re-runs
+          // this every N seconds, so the badge appears and clears WITHOUT the
+          // user reloading the page. This is the only auto-updating surface a
+          // Power-Up gets.
+          //
+          // Deliberately simple: no t.cards()/t.card() calls. Those aren't
+          // reliably available in a card-badge context, and if one throws, the
+          // whole handler rejects and NO badge renders at all — silently.
+          //
+          // ALWAYS return a badge object, even at zero: `refresh` is a property
+          // OF a badge. Returning [] at zero removes the badge carrying the
+          // refresh timer, so Trello stops re-running this and the last badge is
+          // frozen on screen forever.
           "card-badges": function (t) {
-            return Promise.all([unreadCount(t), t.cards("id"), t.card("id")]).then(
-              function (res) {
-                var unread = res[0];
-                var cards = res[1] || [];
-                var card = res[2];
-
-                // Badge only the first card, so it isn't duplicated everywhere.
-                if (!cards.length || !card || cards[0].id !== card.id) return [];
-
-                // ALWAYS return a badge, even at zero. `refresh` is a property OF
-                // a badge — returning [] at zero removes the badge that carries
-                // the refresh timer, so Trello stops re-running this handler and
-                // the last badge is frozen on screen forever.
+            return unreadCount(t)
+              .then(function (unread) {
                 return [
                   {
                     text: unread > 0 ? "BoardBrief: " + unread + " new" : "",
                     color: unread > 0 ? "red" : null,
-                    refresh: 30,
+                    refresh: 15,
                   },
                 ];
-              }
-            );
+              })
+              .catch(function (err) {
+                console.error("[BoardBrief] card-badge failed", err);
+                return [{ text: "", refresh: 15 }]; // keep the timer alive
+              });
           },
 
           // ── List-level action ─────────────────────────────────────────────
