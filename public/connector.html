@@ -25,6 +25,8 @@
       // board load and has no refresh option, so the header badge is load-time
       // only. `card-badges`, however, does support a `refresh` interval — so the
       // live indicator rides on a card badge instead.
+      var lastLoggedUnread = null;
+
       function unreadCount(t) {
         return Promise.all([
           t.get("board", "shared", "briefs"),
@@ -35,13 +37,34 @@
           var readAt = typeof res[1] === "number" ? res[1] : 0;
           var meId = res[2] && res[2].id;
 
-          return briefs.filter(function (b) {
-            var isRecipient = (b.recipients || []).some(function (r) {
-              return r.id === meId;
+          var count = briefs.filter(function (b) {
+            // Briefs are stored as COMPRESSED POINTERS (to stay under Trello's
+            // 8192-char plugin-data cap):
+            //   r = recipients [[id, fullName, initials], ...]
+            //   s = sender     [id, fullName]
+            //   t = sentAt
+            // Fallbacks keep any older, uncompressed entries working.
+            var recipients = b.r || b.recipients || [];
+            var isRecipient = recipients.some(function (r) {
+              return (Array.isArray(r) ? r[0] : r.id) === meId;
             });
-            var notMine = !b.sender || b.sender.id !== meId;
-            return isRecipient && notMine && (b.sentAt || 0) > readAt;
+
+            var senderId = b.s ? b.s[0] : b.sender ? b.sender.id : null;
+            // A missing sender must NOT count as unread for everyone (that made
+            // senders notify themselves, permanently).
+            var notMine = senderId !== null && senderId !== meId;
+
+            var sentAt = b.t || b.sentAt || 0;
+
+            return isRecipient && notMine && sentAt > readAt;
           }).length;
+
+          if (count !== lastLoggedUnread) {
+            lastLoggedUnread = count;
+            console.log("[BoardBrief] unread =", count, { me: meId, readAt: readAt });
+          }
+
+          return count;
         }).catch(function () {
           return 0;
         });
@@ -129,23 +152,28 @@
           // the user reloading the page. We show it on the first card only, so
           // the board isn't littered with duplicate indicators.
           "card-badges": function (t) {
-            return Promise.all([unreadCount(t), t.cards("id")]).then(function (res) {
-              var unread = res[0];
-              var cards = res[1] || [];
-              if (!unread) return [];
+            return Promise.all([unreadCount(t), t.cards("id"), t.card("id")]).then(
+              function (res) {
+                var unread = res[0];
+                var cards = res[1] || [];
+                var card = res[2];
 
-              return t.card("id").then(function (card) {
-                // Only badge the first card on the board.
-                if (!cards.length || cards[0].id !== card.id) return [];
+                // Badge only the first card, so it isn't duplicated everywhere.
+                if (!cards.length || !card || cards[0].id !== card.id) return [];
+
+                // ALWAYS return a badge, even at zero. `refresh` is a property OF
+                // a badge — returning [] at zero removes the badge that carries
+                // the refresh timer, so Trello stops re-running this handler and
+                // the last badge is frozen on screen forever.
                 return [
                   {
-                    text: "BoardBrief: " + unread + " new",
-                    color: "red",
-                    refresh: 20, // seconds — Trello re-runs this handler
+                    text: unread > 0 ? "BoardBrief: " + unread + " new" : "",
+                    color: unread > 0 ? "red" : null,
+                    refresh: 30,
                   },
                 ];
-              });
-            });
+              }
+            );
           },
 
           // ── List-level action ─────────────────────────────────────────────

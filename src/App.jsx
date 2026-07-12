@@ -3,6 +3,7 @@ import LoginScreen from "./components/LoginScreen";
 import BoardbriefPanel from "./components/BoardbriefPanel";
 import { t } from "./trello";
 import { getStoredToken, storeToken, clearToken } from "./utils/auth";
+import { queuedSet } from "./utils/trelloApi";
 
 export default function App() {
   const [token, setToken] = useState(() => getStoredToken());
@@ -20,7 +21,7 @@ export default function App() {
     // Power-Up's authorization-status capability stays in sync.
     if (t) {
       try {
-        await t.set("member", "private", "token", newToken);
+        await queuedSet("member", "private", "token", newToken);
       } catch { /* ignore */ }
     }
   };
@@ -30,7 +31,7 @@ export default function App() {
     setToken(null);
     if (t) {
       try {
-        await t.set("member", "private", "token", null);
+        await queuedSet("member", "private", "token", null);
       } catch { /* ignore */ }
     }
   };

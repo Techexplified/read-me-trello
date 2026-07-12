@@ -1445,23 +1445,28 @@ export default function BoardbriefPanel() {
     setView("inbox");
   };
 
-  // Mark briefs read whenever the inbox is actually on screen — not just when
-  // the in-app "Briefs" button is clicked. connector.html deep-links to
-  // ?view=inbox when there are unread briefs, which mounts straight into the
-  // inbox and would otherwise never clear the read marker (leaving the board
-  // button's dot stuck on forever).
+  // Mark received briefs as read once, as soon as the Power-Up is open and we
+  // know what's in the inbox — regardless of which view is showing.
+  //
+  // Runs AT MOST ONCE. It must not depend on `briefs` (a new array identity on
+  // every render) or it re-fires in a loop, firing concurrent t.set() writes
+  // that Trello rejects with HTTP 409 — the read marker is then never saved and
+  // the notification can never clear.
+  const markedRef = useRef(false);
   useEffect(() => {
-    if (view !== "inbox" || briefsStatus !== "ready") return;
-    let alive = true;
+    if (markedRef.current) return;
+    if (briefsStatus !== "ready" || !me) return;
+    if (inboxFor(briefs, me).length === 0) return;
+
+    markedRef.current = true;
     markInboxRead()
-      .then(() => {
-        if (alive) setUnread(0);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [view, briefsStatus]);
+      .then(() => setUnread(0))
+      .catch((err) => {
+        markedRef.current = false; // allow a retry on genuine failure
+        console.error("BoardBrief: couldn't save read marker", err);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [briefsStatus, me]);
 
   const handleBackToDraft = () => {
     setSent(null);
