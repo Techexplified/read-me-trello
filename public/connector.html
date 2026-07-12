@@ -139,6 +139,32 @@
                         (unread > 0 ? "&view=inbox" : ""),
                       fullscreen: false,
                       height: 600,
+                      // Fires when the user closes the modal.
+                      //
+                      // Trello runs `board-buttons` ONLY on page load and offers
+                      // no API to redraw it — so once the app has marked briefs
+                      // read, the header icon keeps its dot until the board is
+                      // reloaded. Reloading is the only way to clear it.
+                      //
+                      // NOTE: window.top.location.reload() throws here — our
+                      // iframe is cross-origin to Trello. Assigning
+                      // window.top.location.href IS permitted (it's navigation),
+                      // so we navigate to the board's own URL, which reloads it.
+                      //
+                      // Only do this if there was something to clear, so a normal
+                      // open (nothing unread) never disrupts the board.
+                      callback: function () {
+                        if (unread <= 0) return;
+                        t.board("url")
+                          .then(function (board) {
+                            if (board && board.url) {
+                              window.top.location.href = board.url;
+                            }
+                          })
+                          .catch(function (err) {
+                            console.warn("[BoardBrief] couldn't refresh board", err);
+                          });
+                      },
                     });
                   },
                 },
