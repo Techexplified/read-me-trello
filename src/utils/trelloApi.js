@@ -126,29 +126,31 @@ export async function fetchBoardMembers() {
 // Post the summary as a card comment that @mentions the chosen members, so
 // Trello notifies each of them. Returns the created comment's action id so the
 // brief can be edited afterwards. usernames: array of Trello usernames.
-export async function sendSummaryToMembers(text, usernames) {
+export async function sendSummaryToMembers(text, usernames, title) {
   if (!t) return { id: "preview", cardId: null, preview: true };
   const cardId = await resolveTargetCardId();
   if (!cardId) throw new Error("No card available to post to");
-  const res = await postComment(cardId, buildBriefBody(text, usernames));
+  const res = await postComment(cardId, buildBriefBody(text, usernames, title));
   return { id: res.id, cardId, preview: false };
 }
 
-function buildBriefBody(text, usernames) {
+// The posted comment is: @mentions, then the user's title as an H2, then body.
+function buildBriefBody(text, usernames, title) {
   const mentions = (usernames || []).filter(Boolean).map((u) => "@" + u).join(" ");
-  return mentions ? mentions + "\n\n" + text : text;
+  const heading = title && title.trim() ? "## " + title.trim() : "";
+  return [mentions, heading, text].filter(Boolean).join("\n\n");
 }
 
 // Edit a brief that's already been sent (updates the Trello comment in place),
 // keeping the same recipient mentions so they stay tagged.
-export async function updateSentBrief(actionId, text, usernames) {
+export async function updateSentBrief(actionId, text, usernames, title) {
   if (!t || !actionId || actionId === "preview") return "preview";
   const token = getStoredToken();
   if (!token) throw new Error("Not authorized yet — sign in with Trello first");
 
   const url =
     "https://api.trello.com/1/actions/" + actionId + "/text" +
-    "?value=" + encodeURIComponent(buildBriefBody(text, usernames)) +
+    "?value=" + encodeURIComponent(buildBriefBody(text, usernames, title)) +
     "&token=" + encodeURIComponent(token) +
     "&key=" + encodeURIComponent(TRELLO_API_KEY);
 
@@ -174,6 +176,7 @@ const READ_KEY = "briefsReadAt";
 // demand via fetchBriefText(). Keeps each entry ~200 chars instead of thousands.
 const BRIEF_LIMIT = 15;
 const PREVIEW_CHARS = 60;
+const TITLE_CHARS = 70;
 const MAX_PLUGINDATA = 8000; // headroom under Trello's 8192 limit
 const LOCAL_BRIEFS_KEY = "boardbrief_briefs";
 
@@ -183,6 +186,7 @@ const LOCAL_BRIEFS_KEY = "boardbrief_briefs";
 function toPointer(entry) {
   return {
     i: entry.id,                                        // == actionId
+    n: (entry.title || "").slice(0, TITLE_CHARS),       // user-chosen name
     p: (entry.text || "").replace(/[#*_`>\-]/g, "").trim().slice(0, PREVIEW_CHARS),
     s: entry.sender ? [entry.sender.id, entry.sender.fullName] : null,
     r: (entry.recipients || []).map((m) => [m.id, m.fullName, m.initials]),
@@ -196,6 +200,7 @@ function fromPointer(p) {
   return {
     id: p.i,
     actionId: p.i,
+    title: p.n || "",
     preview: p.p || "",
     sender: p.s ? { id: p.s[0], fullName: p.s[1] } : null,
     recipients: (p.r || []).map((m) => ({ id: m[0], fullName: m[1], initials: m[2] })),
@@ -264,13 +269,18 @@ export async function fetchBriefText(actionId) {
 
 // The text itself is updated in the Trello comment (updateSentBrief); here we
 // only refresh the pointer's preview + editedAt stamp.
-export async function updateBrief(id, text) {
+export async function updateBrief(id, text, title) {
   const list = await loadBriefs();
   const preview = (text || "").replace(/[#*_`>\-]/g, "").trim().slice(0, PREVIEW_CHARS);
   return writeBriefs(
     list.map((e) =>
       e.id === id
-        ? toPointer({ ...e, text: preview, editedAt: Date.now() })
+        ? toPointer({
+            ...e,
+            text: preview,
+            title: title !== undefined ? title : e.title,
+            editedAt: Date.now(),
+          })
         : toPointer(e)
     )
   );

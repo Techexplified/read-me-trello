@@ -597,6 +597,8 @@ function MarkdownCanvas({
   canInsert,
   onClear,
   hasDraft,
+  title,
+  onTitleChange,
 }) {
   const [preview, setPreview] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -694,6 +696,16 @@ function MarkdownCanvas({
           )}
         </div>
       </div>
+      <input
+        type="text"
+        className="bp-title-input"
+        value={title}
+        onChange={(e) => onTitleChange(e.target.value)}
+        placeholder="Name this brief (optional)"
+        maxLength={70}
+        aria-label="Brief title"
+      />
+
       <div className="bp-canvas">
         {preview ? (
           value.trim() ? (
@@ -1076,7 +1088,12 @@ function timeAgo(ts) {
 // Briefs stored before the compressed-pointer change have no `preview`, so
 // they'd all render as "Untitled brief". Fall back to something meaningful
 // (who it went to / who it came from) rather than a blank label.
+// Prefer the name the SENDER gave the brief — it's stable and never changes as
+// the body is edited. Fall back to the first line of the preview (for briefs
+// sent before titles existed), then to something meaningful rather than blank.
 const briefTitle = (b) => {
+  if (b.title && b.title.trim()) return b.title.trim();
+
   const fromPreview = (b.preview || "")
     .split("\n")
     .map((l) => l.trim())
@@ -1295,6 +1312,7 @@ const SUBTITLES = {
 
 export default function BoardbriefPanel() {
   const [text, setText] = useState("");
+  const [title, setTitle] = useState("");
   const [status, setStatus] = useState({ message: "", kind: "idle" });
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
@@ -1423,7 +1441,17 @@ export default function BoardbriefPanel() {
     setSending(true);
     setInfo("Sending brief…");
     try {
-      const res = await sendSummaryToMembers(text, usernames);
+      // Optional title: if the user left it blank, derive one from the first
+      // meaningful line of the body so the brief is never "Untitled".
+      const finalTitle =
+        title.trim() ||
+        (text || "")
+          .split("\n")
+          .map((l) => l.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim())
+          .find(Boolean) ||
+        "Board brief";
+
+      const res = await sendSummaryToMembers(text, usernames, finalTitle);
       const entry = {
         id: String(res.id || Date.now()),
         actionId: res.id,
@@ -1446,13 +1474,14 @@ export default function BoardbriefPanel() {
   };
 
   const handleSaveSent = async (editedText) => {
-    await updateSentBrief(sent.actionId, editedText, sent.usernames);
-    setBriefs(await updateBrief(sent.id, editedText));
+    await updateSentBrief(sent.actionId, editedText, sent.usernames, sent.title);
+    setBriefs(await updateBrief(sent.id, editedText, sent.title));
     setSent((prev) => ({ ...prev, text: editedText, editedAt: Date.now() }));
   };
 
   const handleNewBrief = async () => {
     setSent(null);
+    setTitle("");
     setView("draft");
     setText("");
     try {
@@ -1500,6 +1529,7 @@ export default function BoardbriefPanel() {
   const handleOpenEntry = async (entry) => {
     setView("draft");
     setSent({ ...entry, text: entry.preview || "" });
+    setTitle(entry.title || "");
     try {
       const full = await fetchBriefText(entry.actionId);
       if (full)
@@ -1589,6 +1619,8 @@ export default function BoardbriefPanel() {
               onRetry={loadInsights}
             />
             <MarkdownCanvas
+              title={title}
+              onTitleChange={setTitle}
               value={text}
               onChange={setText}
               textareaRef={textareaRef}
