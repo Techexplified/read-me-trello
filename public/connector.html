@@ -139,32 +139,19 @@
                         (unread > 0 ? "&view=inbox" : ""),
                       fullscreen: false,
                       height: 600,
-                      // Fires when the user closes the modal.
+                      // NOTE: there is deliberately no auto-reload here.
                       //
-                      // Trello runs `board-buttons` ONLY on page load and offers
-                      // no API to redraw it — so once the app has marked briefs
-                      // read, the header icon keeps its dot until the board is
-                      // reloaded. Reloading is the only way to clear it.
+                      // Trello runs `board-buttons` ONLY on page load and exposes
+                      // no API to redraw it, so the header icon's dot cannot clear
+                      // until the board reloads. We tried reloading the board from
+                      // this iframe — both window.top.location.reload() and
+                      // assigning window.top.location.href are BLOCKED: Trello
+                      // sandboxes the Power-Up iframe without 'allow-top-navigation',
+                      // so any attempt throws a SecurityError.
                       //
-                      // NOTE: window.top.location.reload() throws here — our
-                      // iframe is cross-origin to Trello. Assigning
-                      // window.top.location.href IS permitted (it's navigation),
-                      // so we navigate to the board's own URL, which reloads it.
-                      //
-                      // Only do this if there was something to clear, so a normal
-                      // open (nothing unread) never disrupts the board.
-                      callback: function () {
-                        if (unread <= 0) return;
-                        t.board("url")
-                          .then(function (board) {
-                            if (board && board.url) {
-                              window.top.location.href = board.url;
-                            }
-                          })
-                          .catch(function (err) {
-                            console.warn("[BoardBrief] couldn't refresh board", err);
-                          });
-                      },
+                      // The header dot therefore clears on the user's next board
+                      // load. The live indicator is the card-badge below, which is
+                      // the only surface Trello lets a Power-Up auto-refresh.
                     });
                   },
                 },
