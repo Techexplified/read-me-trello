@@ -27,9 +27,31 @@ export async function fetchBoardInsights() {
   );
 }
 
+/* ── Serialized plugin-data writes ─────────────────────────────────────────
+   Trello stores ALL of a member's plugin data for this Power-Up as a single
+   record. Every t.set() is therefore a read-modify-write of that same record —
+   so two writes to *different keys* (e.g. the draft and the read marker) still
+   collide if they overlap, and Trello answers with HTTP 409 Conflict. The
+   losing write is silently discarded.
+
+   That's what kept the notification dot stuck on: markInboxRead() was racing
+   saveDraft(), the read marker never persisted, and every brief stayed unread.
+
+   Funnelling every write through one promise chain guarantees they're applied
+   one at a time, so nothing conflicts and nothing is lost.
+   ────────────────────────────────────────────────────────────────────────── */
+let writeQueue = Promise.resolve();
+
+export function queuedSet(scope, visibility, key, value) {
+  writeQueue = writeQueue
+    .catch(() => {}) // one failed write must not poison the queue
+    .then(() => t.set(scope, visibility, key, value));
+  return writeQueue;
+}
+
 export async function saveDraft(text) {
   if (!t) return "local";
-  await t.set("member", "private", draftKey(), text);
+  await queuedSet("member", "private", draftKey(), text);
   return "trello";
 }
 
@@ -212,7 +234,7 @@ async function writeBriefs(list) {
     try { localStorage.setItem(LOCAL_BRIEFS_KEY, JSON.stringify(packed)); } catch { /* ignore */ }
     return packed.map(fromPointer);
   }
-  await t.set("board", "shared", BRIEFS_KEY, packed);
+  await queuedSet("board", "shared", BRIEFS_KEY, packed);
   return packed.map(fromPointer);
 }
 
@@ -289,27 +311,13 @@ export async function getReadAt() {
   }
 }
 
-// Guard against concurrent writes. Trello returns HTTP 409 Conflict if two
-// t.set() calls hit the same plugin-data key at once, and the write is lost —
-// which is exactly what leaves the notification dot stuck on.
-let markInFlight = null;
-
 export async function markInboxRead() {
-  if (markInFlight) return markInFlight;
-
-  markInFlight = (async () => {
-    const now = Date.now();
-    if (!t) {
-      try { localStorage.setItem(LOCAL_BRIEFS_KEY + ":readAt", String(now)); } catch { /* ignore */ }
-      return now;
-    }
-    await t.set("member", "private", READ_KEY, now);
+  const now = Date.now();
+  if (!t) {
+    try { localStorage.setItem(LOCAL_BRIEFS_KEY + ":readAt", String(now)); } catch { /* ignore */ }
     return now;
-  })();
-
-  try {
-    return await markInFlight;
-  } finally {
-    markInFlight = null;
   }
+  // Queued, so it can never collide with a draft save (same member record).
+  await queuedSet("member", "private", READ_KEY, now);
+  return now;
 }
