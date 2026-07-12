@@ -115,8 +115,12 @@ async function fetchStructuredInsights() {
       noDueDate++;
     } else if (!c.dueComplete) {
       const due = new Date(c.due);
-      if (due.getTime() < nowMs) overdue++;
-      else if (sameDay(due, now)) dueToday++;
+      // Order matters: test "is it today?" FIRST. Previously we tested
+      // `due < now` first, so a card due today at 9am and checked at 3pm was
+      // counted as overdue and never as due-today — which made "Due today"
+      // permanently read 0 for anything but future-time-today cards.
+      if (sameDay(due, now)) dueToday++;
+      else if (due.getTime() < nowMs) overdue++;
     }
   }
 
@@ -1069,11 +1073,23 @@ function timeAgo(ts) {
 // Briefs in shared storage are lightweight pointers — they carry a short
 // `preview`, not the full body (Trello caps plugin data at 8KB). The body is
 // fetched on demand from the Trello comment.
-const briefTitle = (b) =>
-  (b.preview || "")
+// Briefs stored before the compressed-pointer change have no `preview`, so
+// they'd all render as "Untitled brief". Fall back to something meaningful
+// (who it went to / who it came from) rather than a blank label.
+const briefTitle = (b) => {
+  const fromPreview = (b.preview || "")
     .split("\n")
     .map((l) => l.trim())
-    .find(Boolean) || "Untitled brief";
+    .find(Boolean);
+  if (fromPreview) return fromPreview;
+
+  if (b.sender && b.sender.fullName) return `Brief from ${b.sender.fullName}`;
+  if (b.recipients && b.recipients.length) {
+    const names = b.recipients.map((r) => r.fullName.split(" ")[0]).join(", ");
+    return `Brief to ${names}`;
+  }
+  return "Board brief";
+};
 
 function InboxView({
   briefs,
