@@ -1400,20 +1400,12 @@ export default function BoardbriefPanel() {
     setSending(true);
     setInfo("Sending brief…");
     try {
-      // `me` is loaded asynchronously. If a send fires before it resolves, the
-      // brief would be stored with sender: null — and the connector's
-      // "not sent by me" check (senderId !== meId) would then be TRUE for the
-      // sender too, so they'd see their own brief as an unread notification that
-      // never clears. Resolve identity here rather than trusting state.
-      const sender = me || (await currentMember());
-      if (!me) setMe(sender);
-
       const res = await sendSummaryToMembers(text, usernames);
       const entry = {
         id: String(res.id || Date.now()),
         actionId: res.id,
         text,
-        sender,
+        sender: me,
         recipients,
         usernames,
         sentAt: Date.now(),
@@ -1453,28 +1445,23 @@ export default function BoardbriefPanel() {
     setView("inbox");
   };
 
-  // Mark received briefs as read once, as soon as the Power-Up is open and we
-  // know what's in the inbox.
-  //
-  // This MUST run at most once. An earlier version depended on `briefs` (a new
-  // array identity every render), which re-fired the effect in a loop and sent
-  // concurrent t.set() writes to the same key — Trello answered with HTTP 409
-  // Conflict and the read marker never persisted, so the dot could never clear.
-  const markedRef = useRef(false);
+  // Mark briefs read whenever the inbox is actually on screen — not just when
+  // the in-app "Briefs" button is clicked. connector.html deep-links to
+  // ?view=inbox when there are unread briefs, which mounts straight into the
+  // inbox and would otherwise never clear the read marker (leaving the board
+  // button's dot stuck on forever).
   useEffect(() => {
-    if (markedRef.current) return;
-    if (briefsStatus !== "ready" || !me) return;
-    if (inboxFor(briefs, me).length === 0) return;
-
-    markedRef.current = true;
+    if (view !== "inbox" || briefsStatus !== "ready") return;
+    let alive = true;
     markInboxRead()
-      .then(() => setUnread(0))
-      .catch((err) => {
-        markedRef.current = false; // allow a retry if it genuinely failed
-        console.error("BoardBrief: couldn't save read marker", err);
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [briefsStatus, me]);
+      .then(() => {
+        if (alive) setUnread(0);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [view, briefsStatus]);
 
   const handleBackToDraft = () => {
     setSent(null);
