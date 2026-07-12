@@ -69,8 +69,12 @@ async function fetchStructuredInsights() {
 
   const [board, cards, lists, currentList] = await Promise.all([
     t.board("name").catch(() => ({ name: "this board" })),
-    t.cards("all").catch(() => []),
-    t.lists("all").catch(() => []),
+    // Ask for the exact fields we use. NOTE: the Power-Up client exposes
+    // `members` (an array of member objects) — NOT `idMembers`, which is the
+    // REST API's field name. Using idMembers made every card look unassigned.
+    t.cards("id", "name", "closed", "due", "dueComplete", "idList", "labels", "members")
+      .catch(() => []),
+    t.lists("id", "name").catch(() => []),
     mode === "board" || !listId
       ? Promise.resolve(null)
       : t.list("all").catch(() => null),
@@ -103,7 +107,10 @@ async function fetchStructuredInsights() {
     if (isDone) completed++;
     if (isBlocked) blocked++;
     if (!isDone && PROGRESS_RE.test(lname)) inProgress++;
-    if (!c.idMembers || c.idMembers.length === 0) unassigned++;
+    // `members` is the Power-Up field; keep idMembers as a fallback in case a
+    // future client version returns it instead.
+    const assignees = c.members || c.idMembers || [];
+    if (assignees.length === 0) unassigned++;
     if (!c.due) {
       noDueDate++;
     } else if (!c.dueComplete) {
