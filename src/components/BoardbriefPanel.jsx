@@ -1260,9 +1260,18 @@ function InboxView({
                   </p>
                 </div>
                 {tab === "sent" && (
-                  <Button variant="ghost" onClick={() => onOpen(selected)}>
-                    Edit
-                  </Button>
+                  <div className="bp-brief-actions">
+                    <Button variant="ghost" onClick={() => onOpen(selected)}>
+                      Edit
+                    </Button>
+                    <Button
+                      variant="icon-danger"
+                      icon={<Icon.trash />}
+                      aria-label="Remove from history"
+                      title="Remove"
+                      onClick={() => onDelete(selected.id)}
+                    />
+                  </div>
                 )}
               </div>
 
@@ -1294,17 +1303,7 @@ function InboxView({
                 )}
               </div>
 
-              {tab === "sent" && (
-                <div className="bp-brief-foot">
-                  <Button
-                    variant="icon-danger"
-                    icon={<Icon.trash />}
-                    aria-label="Remove from history"
-                    title="Remove"
-                    onClick={() => onDelete(selected.id)}
-                  />
-                </div>
-              )}
+            
             </>
           )}
         </div>
