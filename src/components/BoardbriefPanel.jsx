@@ -1128,6 +1128,24 @@ const briefTitle = (b) => {
   return "Board brief";
 };
 
+// The Trello comment stores the title as a leading "## <title>" heading, which
+// duplicates the title already shown above the body (bp-brief-title). Strip it
+// so it isn't rendered twice.
+function stripLeadingTitleHeading(text, title) {
+  const t = (title || "").trim();
+  if (!t) return text;
+  const lines = text.split("\n");
+  let i = 0;
+  while (i < lines.length && lines[i].trim() === "") i++;
+  const m = lines[i] && lines[i].match(/^#{1,6}\s+(.*)$/);
+  if (m && m[1].trim() === t) {
+    let j = i + 1;
+    while (j < lines.length && lines[j].trim() === "") j++;
+    return lines.slice(j).join("\n");
+  }
+  return text;
+}
+
 function InboxView({
   briefs,
   sentBriefs,
@@ -1153,7 +1171,11 @@ function InboxView({
     fetchBriefText(selected.actionId)
       .then((text) => {
         if (!alive) return;
-        setBody({ status: "ready", text: text || selected.preview || "" });
+        const raw = text || selected.preview || "";
+        setBody({
+          status: "ready",
+          text: stripLeadingTitleHeading(raw, briefTitle(selected)),
+        });
       })
       .catch(() => {
         if (alive) setBody({ status: "error", text: "" });

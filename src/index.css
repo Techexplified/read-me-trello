@@ -1705,6 +1705,13 @@ body,
   border-top: 1px solid var(--line);
 }
 
+.bp-brief-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 @media (max-width: 560px) {
   .bp-inbox {
     grid-template-columns: 1fr;
@@ -1742,3 +1749,4 @@ body,
   flex-shrink:0;
 }
 .bp-limit-note svg{ width:14px; height:14px; flex-shrink:0; margin-top:1px; color:var(--gold-bright); }
+
