@@ -967,6 +967,15 @@ function SentReview({ recipients, initialText, onSave, onNewBrief }) {
   const [status, setStatus] = useState({ message: "", kind: "idle" });
   const ref = useRef(null);
 
+  // initialText starts as a truncated preview and gets replaced with the full
+  // brief text once it's fetched (see handleOpenEntry). useState only reads it
+  // once, so without this the editor stayed stuck showing the truncated
+  // preview forever. Only re-sync while the user hasn't started editing, so
+  // we never clobber in-progress changes.
+  useEffect(() => {
+    if (!dirty) setValue(initialText);
+  }, [initialText]);
+
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
