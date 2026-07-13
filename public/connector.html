@@ -178,22 +178,7 @@
           // OF a badge. Returning [] at zero removes the badge carrying the
           // refresh timer, so Trello stops re-running this and the last badge is
           // frozen on screen forever.
-          "card-badges": function (t) {
-            return unreadCount(t)
-              .then(function (unread) {
-                return [
-                  {
-                    text: unread > 0 ? "BoardBrief: " + unread + " new" : "",
-                    color: unread > 0 ? "red" : null,
-                    refresh: 15,
-                  },
-                ];
-              })
-              .catch(function (err) {
-                console.error("[BoardBrief] card-badge failed", err);
-                return [{ text: "", refresh: 15 }]; // keep the timer alive
-              });
-          },
+          
 
           // ── List-level action ─────────────────────────────────────────────
           "list-actions": function (t) {
