@@ -1452,16 +1452,17 @@ export default function BoardbriefPanel() {
         "Board brief";
 
       const res = await sendSummaryToMembers(text, usernames, finalTitle);
-      const entry = {
-        id: String(res.id || Date.now()),
-        actionId: res.id,
-        text,
-        sender: me,
-        recipients,
-        usernames,
-        sentAt: Date.now(),
-        editedAt: null,
-      };
+const entry = {
+  id: String(res.id || Date.now()),
+  actionId: res.id,
+  text,
+  title: finalTitle,
+  sender: me,
+  recipients,
+  usernames,
+  sentAt: Date.now(),
+  editedAt: null,
+};
       setBriefs(await addBrief(entry));
       setSent(entry);
       setPicking(false);
