@@ -13,6 +13,7 @@ import {
   deleteBrief,
   currentMember,
   inboxFor,
+  BRIEF_LIMIT,
   getReadAt,
   markInboxRead,
   fetchBriefText,
@@ -751,7 +752,7 @@ function MarkdownCanvas({
    Member picker — searchable, multi-select overlay shown on "Send to board"
    ══════════════════════════════════════════════════════════════════════════ */
 
-function MemberPicker({ onClose, onSend, sending }) {
+function MemberPicker({ onClose, onSend, sending, atLimit }) {
   const [status, setStatus] = useState("loading"); // loading | ready | error
   const [members, setMembers] = useState([]);
   const [query, setQuery] = useState("");
@@ -923,6 +924,16 @@ function MemberPicker({ onClose, onSend, sending }) {
               );
             })}
         </div>
+
+        {atLimit && (
+          <div className="bp-limit-note" role="note">
+            <Icon.alert />
+            <span>
+              Brief history is full ({BRIEF_LIMIT} max). Sending this brief will
+              remove your oldest brief from the list.
+            </span>
+          </div>
+        )}
 
         <div className="bp-picker__foot">
           <span className="bp-picker__count">{count} selected</span>
@@ -1662,6 +1673,7 @@ const entry = {
           onClose={() => setPicking(false)}
           onSend={handleConfirmSend}
           sending={sending}
+          atLimit={briefs.length >= BRIEF_LIMIT}
         />
       )}
     </div>

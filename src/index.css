@@ -1733,3 +1733,12 @@ body,
   border-color:var(--gold);
   box-shadow:0 0 0 3px var(--focus);
 }
+/* ── History-full warning in the send picker ──────────────────────────── */
+.bp-limit-note{
+  display:flex; align-items:flex-start; gap:8px;
+  margin:0 16px 4px; padding:9px 12px; border-radius:10px;
+  font-size:12px; line-height:1.5; color:#EAD3A2;
+  background:var(--gold-dim); border:1px solid rgba(210,162,76,0.35);
+  flex-shrink:0;
+}
+.bp-limit-note svg{ width:14px; height:14px; flex-shrink:0; margin-top:1px; color:var(--gold-bright); }

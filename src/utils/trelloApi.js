@@ -174,7 +174,7 @@ const READ_KEY = "briefsReadAt";
 // only a lightweight POINTER per brief — never the full text. The body already
 // lives (unbounded) in the Trello card comment we post, so readers fetch it on
 // demand via fetchBriefText(). Keeps each entry ~200 chars instead of thousands.
-const BRIEF_LIMIT = 15;
+export const BRIEF_LIMIT = 15;
 const PREVIEW_CHARS = 60;
 const TITLE_CHARS = 70;
 const MAX_PLUGINDATA = 8000; // headroom under Trello's 8192 limit
